@@ -1,76 +1,69 @@
-import { Component } from '@angular/core';
-import { Subscription } from 'rxjs';
-import { ProductService } from 'src/app/core/services/product.services';
-import { ActivatedRoute } from '@angular/router';
-import { Product } from 'src/app/interface/product';
-import { FormGroup, FormControl, Validators } from '@angular/forms';
-import { CartService } from 'src/app/core/services/cart.service';
-
-import { Router } from '@angular/router';
-import { WishListService } from 'src/app/core/services/wishlist.service';
+import { KeyValuePipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
+import { catchError, from, map, of, switchMap, tap } from 'rxjs';
+import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
+import { NewsletterComponent } from '../../components/newsletter/newsletter.component';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
+import { CartService } from '../../core/services/cart.service';
+import { ProductService } from '../../core/services/product.service';
+import { WishlistService } from '../../core/services/wishlist.service';
+import { Product } from '../../interface/product';
+
 @Component({
   selector: 'app-product-detail',
   templateUrl: './product-detail.component.html',
-  styleUrls: ['./product-detail.component.scss'],
+  styleUrl: './product-detail.component.scss',
+  imports: [BreadcrumbComponent, NewsletterComponent, KeyValuePipe, ReactiveFormsModule, RouterLink, VndPipe],
 })
-export class ProductDetailComponent {
-  constructor(
-    private messageService: MessageService,
-    private wish: WishListService,
-    private dataService: ProductService,
-    private route: ActivatedRoute,
-    private cartService: CartService,
-    private router: Router
-  ) {
-    window.scrollTo(0, 0);
-  }
-  frm1!: FormGroup;
-  private subscription: Subscription = new Subscription();
-  id: string = this.route.snapshot.params['id'];
-  product: Product = <Product>{};
-  availableQuantity: number = 0;
+export class ProductDetailComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly products = inject(ProductService);
+  private readonly cart = inject(CartService);
+  private readonly wishlist = inject(WishlistService);
+  private readonly messages = inject(MessageService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly product = signal<Product | null>(null);
+  readonly loading = signal(true);
+  readonly failed = signal(false);
+  readonly form = inject(FormBuilder).nonNullable.group({
+    size: ['', Validators.required],
+    quantity: [1, [Validators.required, Validators.min(1)]],
+  });
+
   ngOnInit() {
-    this.fetchData();
-    this.frm1 = new FormGroup({
-      quantity: new FormControl(1),
-      flexRadioDefault: new FormControl('', Validators.required),
+    this.route.paramMap.pipe(
+      map(params => params.get('id') ?? ''),
+      tap(() => {
+        this.loading.set(true);
+        this.failed.set(false);
+        this.form.reset();
+      }),
+      switchMap(id => from(this.products.getProductBySlug(id)).pipe(catchError(() => {
+        this.failed.set(true);
+        return of(null);
+      }))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(product => {
+      this.product.set(product);
+      this.loading.set(false);
     });
   }
-  async fetchData() {
-    this.product = await this.dataService.getProductBySlug(this.id);
-    for (const [sizeName, value] of Object.entries(this.product.size)) {
-      this.availableQuantity += value.amount;
-    }
-  }
-  handleWishList(product: Product) {
-    const result = this.wish.addWishList(product);
-    if (result.length > 0) {
-      this.messageService.add({
-        severity: 'info',
-        detail: 'Sản phẩm đã có trong danh sách',
-      });
-    }
-  }
+
+  available(product: Product) { return product.size[this.form.controls.size.value]?.amount ?? 0; }
+
   addToCart(product: Product) {
-    const quantity = this.frm1.controls['quantity'].value;
-    const sizeSelected = this.frm1.controls['flexRadioDefault'].value;
-    product.quantity = quantity;
-    product.sizeSelected = sizeSelected;
-    this.cartService.addToCart(product);
-    // this.router.navigate(['/cart']);
+    if (this.form.invalid) return;
+    const { size, quantity } = this.form.getRawValue();
+    const added = this.cart.addToCart({ ...product, sizeSelected: size, quantity });
+    this.messages.add({ severity: added ? 'success' : 'warn', detail: added ? 'Đã thêm vào giỏ hàng' : 'Số lượng còn lại không đủ' });
   }
-  plus(e: Event) {
-    let value = this.frm1.controls['quantity'].value;
-    if (value >= this.availableQuantity) return;
-    this.frm1.controls['quantity'].setValue(++value);
-  }
-  minus(e: Event) {
-    let value = this.frm1.controls['quantity'].value;
-    if (value <= 1) return;
-    this.frm1.controls['quantity'].setValue(--value);
-  }
-  ngDestroy() {
-    this.subscription?.unsubscribe();
+
+  handleWishList(product: Product) {
+    const message = this.wishlist.addWishList(product);
+    this.messages.add({ severity: message ? 'info' : 'success', detail: message || 'Đã thêm vào danh sách yêu thích' });
   }
 }

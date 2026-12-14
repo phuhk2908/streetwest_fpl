@@ -1,0 +1,63 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function owns(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function admin() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 0) == 1;
+    }
+    function profileFields() {
+      return ['uid', 'email', 'displayName', 'photoURL', 'emailVerified'];
+    }
+    function published(blogId) {
+      return get(/databases/$(database)/documents/blog/$(blogId)).data.block == true;
+    }
+
+    match /users/{uid} {
+      allow read: if owns(uid) || admin();
+      allow create: if owns(uid) && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(profileFields());
+      allow update: if owns(uid) && request.resource.data.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(profileFields());
+    }
+    match /products/{id} {
+      allow read: if true;
+      allow create, update, delete: if admin();
+    }
+    match /category/{id} {
+      allow read: if true;
+      allow create, update, delete: if admin();
+    }
+    match /blog/{id} {
+      allow read: if resource.data.block == true || admin();
+      allow create, update, delete: if admin();
+    }
+    match /comments/{id} {
+      allow read: if admin() || (resource.data.block == true && published(resource.data.blogID));
+      allow create: if owns(request.resource.data.userID)
+        && request.resource.data.keys().hasAll(['name', 'userID', 'blogID', 'content', 'date', 'like', 'dislike', 'block'])
+        && request.resource.data.keys().hasOnly(['name', 'userID', 'blogID', 'content', 'date', 'like', 'dislike', 'block'])
+        && request.resource.data.blogID is string && published(request.resource.data.blogID)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.content is string && request.resource.data.content.size() > 0
+        && request.resource.data.content.size() <= 2000
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{10}$')
+        && request.resource.data.like == 0 && request.resource.data.dislike == 0 && request.resource.data.block == true;
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['block'])
+        && request.resource.data.block is bool;
+      allow delete: if admin();
+    }
+    match /order/{id} {
+      allow read: if owns(resource.data.userID) || admin();
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in [0, 1, 2, 3];
+    }
+    // Order details are served by the authenticated callable, including legacy records.
+  }
+}

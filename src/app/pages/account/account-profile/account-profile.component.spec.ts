@@ -8,7 +8,7 @@ describe('AccountProfileComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [AccountProfileComponent]
+      imports: [AccountProfileComponent],
     });
     fixture = TestBed.createComponent(AccountProfileComponent);
     component = fixture.componentInstance;

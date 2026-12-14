@@ -1,68 +1,35 @@
 import { Injectable } from '@angular/core';
-import { AngularFireStorage } from '@angular/fire/compat/storage';
-import {
-    Firestore,
-    collection,
-    collectionData,
-    doc,
-    docData,
-    getDocs,
-    updateDoc,
-    query,
-    where,
-    deleteDoc,
-    orderBy,
-} from '@angular/fire/firestore';
-import {
-    BehaviorSubject,
-    Observable,
-    Subject,
-    finalize,
-    from,
-    map,
-    tap,
-} from 'rxjs';
-import { Product } from 'src/app/interface/product';
+import { collection, doc, getDocs, orderBy, query, updateDoc, where } from 'firebase/firestore';
+import { Firestore } from '@angular/fire/firestore';
+import { watchDocuments } from './firestore-stream';
+import { Functions } from '@angular/fire/functions';
+import { httpsCallable } from 'firebase/functions';
+import { Observable } from 'rxjs';
+import { Order, OrderDetails } from 'src/app/interface/order';
 
-@Injectable({
-    providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class OrderService {
-    getOrderData: any;
-    constructor(
-        private firestore: Firestore,
-        private storage: AngularFireStorage
-    ) { }
-    delOrder(id: string) {
-        const ref = doc(this.firestore, `order/${id}`);
-        return deleteDoc(ref);
-    }
-    getOrders(): Observable<any[]> {
-        const data = collection(this.firestore, 'order');
-        return collectionData(data, { idField: 'id' }) as Observable<any[]>;
-    }
-    getIdDetailOrder(id: string) {
-        const Ref = doc(this.firestore, `orderDetail/${id}`);
-        return docData(Ref, { idField: 'id' }) as Observable<any>;
-    }
-    async getOrderByIDUser(idUser: string) {
-        let orderList: any[] = [];
-        const data = query(
-            collection(this.firestore, 'order'),
-            where('userID', '==', idUser),
-            orderBy('date', 'desc')
-        );
-        const querySnapshot = await getDocs(data);
-        querySnapshot.forEach((doc) => {
-            orderList.push({
-                ...doc.data(),
-                id: doc.id,
-            });
-        });
-        return orderList;
-    }
-    updateDoc(data: any) {
-        const ref = doc(this.firestore, 'order', data.id);
-        return updateDoc(ref, { status: data.status })
-    }
+  constructor(private firestore: Firestore, private functions: Functions) {}
+
+  delOrder(id: string) {
+    return httpsCallable<{ orderId: string }, { removed: boolean }>(this.functions, 'removeOrder')({ orderId: id });
+  }
+
+  getOrders() {
+    return watchDocuments(query(collection(this.firestore, 'order'), orderBy('date', 'desc'))) as Observable<Order[]>;
+  }
+
+  async getDetails(orderId: string) {
+    const { data } = await httpsCallable<{ orderId: string }, OrderDetails>(this.functions, 'getOrderDetails')({ orderId });
+    return data;
+  }
+
+  async getOrderByIDUser(uid: string) {
+    const snapshot = await getDocs(query(collection(this.firestore, 'order'), where('userID', '==', uid), orderBy('date', 'desc')));
+    return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Order));
+  }
+
+  updateStatus(id: string, status: number) {
+    return updateDoc(doc(this.firestore, 'order', id), { status });
+  }
 }

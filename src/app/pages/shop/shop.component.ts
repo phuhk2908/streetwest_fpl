@@ -1,151 +1,125 @@
-import { Component } from '@angular/core';
-import { OrderByDirection } from '@angular/fire/firestore';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
-import { ProductService } from 'src/app/core/services/product.services';
-import { Product } from 'src/app/interface/product';
-import { ViewEncapsulation } from '@angular/core';
-import { CartService } from 'src/app/core/services/cart.service';
-import { WishListService } from 'src/app/core/services/wishlist.service';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, Subscription, finalize, takeUntil } from 'rxjs';
+import { Slider } from 'primeng/slider';
+import { Subject, combineLatest, debounceTime } from 'rxjs';
+import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
+import { OrderByDirection } from '@angular/fire/firestore';
+import { CartService } from '../../core/services/cart.service';
+import { ProductFilter, ProductService } from '../../core/services/product.service';
+import { WishlistService } from '../../core/services/wishlist.service';
+import { Category, Product } from '../../interface/product';
+
+type CatalogPage = Awaited<ReturnType<ProductService['getPage']>>;
+const pageSize = 9;
+
 @Component({
   selector: 'app-shop',
   templateUrl: './shop.component.html',
-  styleUrls: ['./shop.component.scss'],
-  encapsulation: ViewEncapsulation.None,
+  styleUrl: './shop.component.scss',
+  imports: [BreadcrumbComponent, RouterLink, FormsModule, Slider, VndPipe],
 })
-export class ShopComponent {
-  constructor(
-    private pd: ProductService,
-    private messageService: MessageService,
-    private cartService: CartService,
-    private wish: WishListService,
-    private route: ActivatedRoute,
-    private router: Router
-  ) {
-    window.scrollTo(0, 0);
-  }
-  private subscriptions = new Subscription();
-  private unsubscribe$ = new Subject<void>();
-  maxPrice: number = 1000000;
-  cat: any;
-  search: string = '';
-  filterCat: any;
-  products: Product[] = [];
-  id: string = this.route.snapshot.params['id'];
-  iShowComponent: boolean = false;
-  page: number = 0;
-  totalRecords: number = 0;
-  rows: number = 9;
-  sortPrice: OrderByDirection = 'asc';
-  filterPrice: number[] = [0, this.maxPrice];
-  isKeyword: boolean = false
-  ngOnInit(): void {
-    this.handleSearch()
-    if (this.isKeyword == false) {
-      this.pd.getAllCategory().subscribe((res: any[]) => {
-        this.cat = res;
-        if (this.id?.length > 0) {
-          let cate = this.cat?.find((item: any) => item.slug === this.id);
-          this.filterCat = cate.id;
-          this.getData();
-        } else {
-          this.getData();
-        }
+export class ShopComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly productService = inject(ProductService);
+  private readonly messages = inject(MessageService);
+  private readonly cart = inject(CartService);
+  private readonly wishlist = inject(WishlistService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly priceChanges = new Subject<void>();
+  private cursors: Array<CatalogPage['next']> = [];
+  private request = 0;
+  private keywords = '';
+  private categorySlug = '';
+  private hasPriceFilter = false;
+
+  readonly categories = signal<Category[]>([]);
+  readonly products = signal<Product[]>([]);
+  readonly page = signal(0);
+  readonly next = signal(false);
+  readonly loading = signal(true);
+  readonly error = signal('');
+  readonly maxPrice = 1000000;
+  prices: [number, number] = [0, this.maxPrice];
+  sort: OrderByDirection = 'asc';
+
+  ngOnInit() {
+    this.priceChanges.pipe(debounceTime(180), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.reset());
+    combineLatest([this.route.paramMap, this.route.queryParamMap, this.productService.getAllCategory()])
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: ([params, query, categories]) => {
+          this.categories.set(categories);
+          this.categorySlug = params.get('id') ?? '';
+          this.keywords = (query.get('q') ?? '').trim().toLocaleLowerCase('vi');
+          this.reset();
+        },
+        error: () => {
+          this.loading.set(false);
+          this.error.set('Không thể tải danh mục sản phẩm.');
+        },
       });
-    }
   }
-  handleSearch() {
-    this.pd.getKeySearch().pipe(
-      takeUntil(this.unsubscribe$)
-    ).subscribe(res => {
-      if (res.length > 0) {
-        console.log(res);
-        let keyword = res.toLowerCase();
-        this.pd.getProduct().pipe(takeUntil(this.unsubscribe$)).subscribe(res => {
-          this.products = res.filter(p => p.name.toLowerCase().includes(keyword.toLowerCase()));
-          this.totalRecords = this.products.length;
-          this.pd.getAllCategory().pipe(takeUntil(this.unsubscribe$)).subscribe((res: any[]) => {
-            this.cat = res;
-          });
-        });
-        this.isKeyword = true;
-      } else {
-        this.getData();
+
+  changePrice(values: number[]) {
+    if (values.length !== 2) return;
+    this.prices = [values[0], values[1]];
+    this.hasPriceFilter = true;
+    this.request++;
+    this.loading.set(true);
+    this.priceChanges.next();
+  }
+
+  changeSort(value: OrderByDirection) {
+    this.sort = value;
+    this.reset();
+  }
+
+  reset() {
+    this.cursors = [undefined];
+    this.next.set(false);
+    void this.load(0);
+  }
+
+  async load(index: number) {
+    if (index < 0) return;
+    const request = ++this.request;
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      const category = this.categories().find(item => item.slug === this.categorySlug);
+      if (this.categorySlug && !category) {
+        this.products.set([]);
+        this.page.set(0);
+        this.next.set(false);
+        return;
       }
-    });
+      const filter: ProductFilter = {
+        category: category?.id ?? '', bounds: this.hasPriceFilter ? this.prices : null, sort: this.sort,
+      };
+      const result = await this.productService.getPage(filter, pageSize, this.cursors[index], this.keywords);
+      if (request !== this.request) return;
+      this.products.set(result.products);
+      this.cursors[index + 1] = result.next;
+      this.next.set(!!result.next);
+      this.page.set(index);
+    } catch {
+      if (request === this.request) this.error.set('Không thể tải sản phẩm. Vui lòng thử lại.');
+    } finally {
+      if (request === this.request) this.loading.set(false);
+    }
   }
-  ngOnDestroy() {
-    this.pd.resetKeySearch();
-    this.unsubscribe$.next();
-    this.unsubscribe$.complete();
-  }
+
   addToCart(product: Product) {
-    product.quantity = 1;
-    product.sizeSelected = 'M';
-    this.cartService.addToCart(product);
-    this.messageService.add({
-      severity: 'success',
-      detail: 'Đã thêm vào giỏ hàng',
-    });
+    const size = Object.keys(product.size).find(size => product.size[size].amount > 0);
+    const added = !!size && this.cart.addToCart({ ...product, sizeSelected: size, quantity: 1 });
+    this.messages.add({ severity: added ? 'success' : 'warn', detail: added ? 'Đã thêm vào giỏ hàng' : 'Số lượng còn lại không đủ' });
   }
 
-  handleChangePrice(event: any) {
-    this.filterPrice = [event.values[0], event.values[1]];
-    this.getData();
+  addToWishlist(product: Product) {
+    const message = this.wishlist.addWishList(product);
+    this.messages.add({ severity: message ? 'info' : 'success', detail: message || 'Đã thêm vào danh sách yêu thích' });
   }
-  selectCategory(event: any) {
-    let id = event.getAttribute('data-id');
-    if (id.length > 0) {
-      this.filterCat = id;
-      this.getData();
-    }
-  }
-
-  onPageChange(event: any) {
-    this.page = event.first;
-    this.rows = event.rows;
-    this.getData();
-  }
-  handleSort(e: any) {
-    if (e.cancelable) e.preventDefault();
-    this.sortPrice = e;
-    this.getData();
-  }
-
-  async getData() {
-    (
-      await this.pd.paginator(
-        this.filterCat,
-        this.filterPrice,
-        this.sortPrice,
-        this.page
-      )
-    ).subscribe({
-      next: (res) => {
-        if (res.length > 0) {
-          this.products = res[0];
-          this.totalRecords = Math.ceil(res[1]);
-        }
-      },
-      error: (error) => {
-        console.error(error, 'loi');
-      },
-    });
-  }
-  handleWishList(product: Product) {
-    const result = this.wish.addWishList(product);
-    if (result.length > 0) {
-      this.messageService.add({
-        severity: 'info',
-        detail: 'Sản phẩm đã có trong danh sách',
-      });
-    } else {
-      this.messageService.add({
-        severity: 'success',
-        detail: 'Đã thêm vào wishlist',
-      });
-    }
-  }
-
 }

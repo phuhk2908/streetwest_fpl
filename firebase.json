@@ -6,11 +6,57 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "regex": "^/assets/images/product/aothun/([0-9]+)\\.PNG$",
+        "destination": "/assets/images/product/ao-thun/:1.png",
+        "type": 302
+      },
+      {
+        "source": "/assets/images/product/aothun/products1.jpg",
+        "destination": "/assets/images/product/ao-thun/product-1.jpg",
+        "type": 302
+      },
+      {
+        "regex": "^/assets/images/product/aothun/(6(?:-removebg-preview)?\\.jpg)$",
+        "destination": "/assets/images/product/ao-thun/:1",
+        "type": 302
+      }
+    ],
     "rewrites": [
       {
         "source": "**",
         "destination": "/index.html"
       }
     ]
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "functions": {
+      "port": 5001
+    },
+    "storage": {
+      "port": 9199
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
   }
 }

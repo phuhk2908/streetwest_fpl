@@ -1,0 +1,51 @@
+<app-admin-sidebar />
+<section class="dashboard container">
+  <app-admin-header />
+  <div class="d-flex justify-content-between align-items-center my-3">
+    <h1 class="h4">Sản phẩm</h1>
+    <button type="button" class="btn btn-primary" (click)="open()">Thêm mới</button>
+  </div>
+  <p-table #table [value]="products()" [paginator]="true" [rows]="10" dataKey="id" [globalFilterFields]="['name', 'price']">
+    <ng-template #caption>
+      <input class="form-control" aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm" (input)="table.filterGlobal($any($event.target).value, 'contains')" />
+    </ng-template>
+    <ng-template #header><tr><th scope="col">Ảnh</th><th scope="col">Tên sản phẩm</th><th scope="col">Giá</th><th scope="col">Thao tác</th></tr></ng-template>
+    <ng-template #body let-item>
+      <tr>
+        <td>@if (item.img[0]) { <img [src]="item.img[0]" [alt]="item.name" width="64" /> }</td>
+        <td>{{ item.name }}</td><td>{{ item.price | vnd }}</td>
+        <td class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="open(item)">Sửa</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="remove(item.id)">Xóa</button>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</section>
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" />
+<p-dialog [header]="editing() ? 'Sửa sản phẩm' : 'Thêm sản phẩm'" [visible]="visible()" (visibleChange)="visible.set($event)" (onHide)="photos.clear()"
+  [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [style]="{ width: 'min(44rem, 95vw)' }">
+  <form [formGroup]="form" (ngSubmit)="save(photos.files)">
+    <label class="form-label">Tên sản phẩm<input class="form-control" formControlName="name" required /></label>
+    <label class="form-label">Giá<input class="form-control" type="number" min="0" formControlName="price" required /></label>
+    <label class="form-label">Ngày nhập<input class="form-control" type="date" formControlName="date" required /></label>
+    <label class="form-label d-block">Danh mục
+      <select class="form-select" formControlName="idCategory" required>
+        <option value="" disabled>Chọn danh mục</option>
+        @for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }
+      </select>
+    </label>
+    <label class="form-label d-block">Sản phẩm nổi bật
+      <select class="form-select" formControlName="feature"><option value="0">Không</option><option value="1">Có</option></select>
+    </label>
+    <fieldset class="row mb-3">
+      <legend class="h6">Tồn kho</legend>
+      @for (size of sizes; track size) {
+        <label class="col-4">{{ size }}<input type="number" min="0" class="form-control" [formControlName]="size" required /></label>
+      }
+    </fieldset>
+    <p-fileupload #photos [multiple]="true" [customUpload]="true" [showUploadButton]="false" [fileLimit]="2"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/avif" [maxFileSize]="1000000" />
+    <button class="btn btn-primary mt-3" type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Đang lưu…' : 'Lưu sản phẩm' }}</button>
+  </form>
+</p-dialog>

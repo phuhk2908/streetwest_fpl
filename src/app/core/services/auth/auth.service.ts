@@ -1,194 +1,171 @@
-import { Injectable, NgZone } from '@angular/core';
-import * as auth from 'firebase/auth';
+import { Injectable, signal } from '@angular/core';
 import {
-  AngularFirestore,
-  AngularFirestoreDocument,
-} from '@angular/fire/compat/firestore';
+  GoogleAuthProvider, User, createUserWithEmailAndPassword, onAuthStateChanged,
+  sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
+  signInWithPopup, signOut, updateProfile,
+} from 'firebase/auth';
+import { Auth } from '@angular/fire/auth';
+import { Firestore } from '@angular/fire/firestore';
+import { doc, getDocFromServer, setDoc } from 'firebase/firestore';
 import { Router } from '@angular/router';
-import { AngularFireAuth } from '@angular/fire/compat/auth';
 import { MessageService } from 'primeng/api';
-import { Firestore, collection, doc, docData, getDocs, query, where } from '@angular/fire/firestore';
-import { Observable } from 'rxjs';
 
-@Injectable({
-  providedIn: 'root',
-})
+interface UserProfile {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
+  emailVerified: boolean;
+  role?: number;
+}
+
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  userData: any; // Save logged in user data
-  isLoading: boolean = false;
+  private readonly currentUser = signal<User | null>(null);
+  private readonly loading = signal(false);
 
   constructor(
-    public afs: AngularFirestore, // Inject Firestore service
-    public afAuth: AngularFireAuth, // Inject Firebase auth service
-    public router: Router,
-    public ngZone: NgZone, // NgZone service to remove outside scope warning
-    private messageService: MessageService,
-    private firestore: Firestore
-
+    private auth: Auth,
+    private firestore: Firestore,
+    private router: Router,
+    private messages: MessageService,
   ) {
-    /* Saving user data in localstorage when
-  logged in and setting up null when logged out */
-    this.afAuth.authState.subscribe((user) => {
-      if (user) {
-        this.userData = user;
-        localStorage.setItem('user', JSON.stringify(this.userData));
-        JSON.parse(localStorage.getItem('user')!);
-      } else {
-        localStorage.setItem('user', 'null');
-        JSON.parse(localStorage.getItem('user')!);
-      }
-    });
+    onAuthStateChanged(this.auth, user => this.currentUser.set(user));
   }
 
+  get userData() { return this.currentUser(); }
+  get isLoggedIn() { return this.userData !== null; }
+  get isLoading() { return this.loading(); }
+
+  async getCurrentUser() {
+    await this.auth.authStateReady();
+    return this.auth.currentUser;
+  }
 
   async getRole(uid: string) {
-    let user: any;
-    const data = query(
-      collection(this.firestore, 'users'), where('uid', '==', uid)
-    );
-    const querySnapshot = await getDocs(data);
-    querySnapshot.forEach((doc) => {
-      user = doc.data();
-      user.id = doc.id;
-    });
-    return user;
+    const profile = await getDocFromServer(doc(this.firestore, 'users', uid));
+    return profile.data() as UserProfile | undefined;
   }
+
   async isAdmin() {
-    const user = JSON.parse(localStorage.getItem('user')!);
-    const isUser = this.getRole(user.uid).then(res => res);
-    const isAdmin = await (isUser.then((data) => {
-      if (data.role === 1) return true;
-      else return false;
-    }))
-    return isAdmin;
-  }
-  // Sign in with email/password
-  SignIn(email: string, password: string) {
-    this.isLoading = true;
-    return this.afAuth
-      .signInWithEmailAndPassword(email, password)
-      .then((result) => {
-        this.isLoading = false;
-        this.ngZone.run(() => {
-          this.router.navigate(['home']);
-        });
-        // this.SetUserData(result.user);
-        return 'Đăng nhập thành công'
-      })
-      .catch((error) => {
-        this.isLoading = false
-        switch (error.code) {
-          case 'auth/user-not-found': {
-            return 'Tài khoản không tồn tại'
-          }
-          case 'auth/wrong-password': {
-            return 'Sai mật khẩu'
-          }
-          case 'auth/invalid-email': {
-            return 'Email không hợp lệ'
-          }
-          default: {
-            return 'Đăng nhập không thành công'
-          }
-        }
-      });
+    const user = await this.getCurrentUser();
+    return !!user && (await this.getRole(user.uid))?.role === 1;
   }
 
-  SignUp(email: string, password: string, username: string) {
-    this.isLoading = true;
-    return this.afAuth
-      .createUserWithEmailAndPassword(email, password)
-      .then((result) => {
-        this.isLoading = false;
-        this.SendVerificationMail();
-        this.SetUserData(result.user);
-        result.user?.updateProfile({ displayName: username });
-      })
-      .catch((error) => {
-        this.isLoading = false;
-        window.alert(error.message);
-      });
+  async signIn(email: string, password: string, admin = false) {
+    if (this.loading()) return;
+    this.loading.set(true);
+    try {
+      const { user } = await signInWithEmailAndPassword(this.auth, email.trim(), password);
+      await this.ensureProfile(user);
+      await this.finishSignIn(admin);
+    } catch {
+      this.showError('Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
-  // Send email verfificaiton when new user sign up
-  SendVerificationMail() {
-    return this.afAuth.currentUser
-      .then((u: any) => u.sendEmailVerification())
-      .then(() => {
-        this.router.navigate(['verify-email-address']);
-      });
-  }
-
-  // Reset Forggot password
-  ForgotPassword(passwordResetEmail: string) {
-    return this.afAuth
-      .sendPasswordResetEmail(passwordResetEmail)
-      .then(() => {
-        window.alert('Đặt lại mật khẩu thành công, vui lòng kiểm tra email');
-      })
-      .catch((error) => {
-        window.alert(error);
-      });
-  }
-
-  // Returns true when user is looged in and email is verified
-  get isLoggedIn(): boolean {
-    const user = JSON.parse(localStorage.getItem('user')!);
-    return user !== null;
-    // && user.emailVerified !== false;
-  }
-
-  // Sign in with Google
-  GoogleAuth() {
-    return this.AuthLogin(new auth.GoogleAuthProvider()).then((res: any) => {
-      if (res.additionalUserInfo.isNewUser) {
-        this.router.navigate(['register']);
+  async signUp(email: string, password: string, name: string) {
+    if (this.loading()) return;
+    this.loading.set(true);
+    let user: User | undefined;
+    try {
+      ({ user } = await createUserWithEmailAndPassword(this.auth, email.trim(), password));
+      await updateProfile(user, { displayName: name.trim() });
+      await this.ensureProfile(user);
+      await sendEmailVerification(user);
+      await this.router.navigate(['/verify-email-address']);
+    } catch {
+      if (user) {
+        this.showError('Tài khoản đã được tạo. Vui lòng thử gửi lại email xác thực.');
+        await this.router.navigate(['/verify-email-address']);
       } else {
-        this.router.navigate(['home']);
+        this.showError('Không thể đăng ký. Vui lòng kiểm tra thông tin hoặc đăng nhập nếu đã có tài khoản.');
       }
-    });
+    } finally {
+      this.loading.set(false);
+    }
   }
 
-  // Auth logic to run auth providers
-  AuthLogin(provider: any) {
-    return this.afAuth
-      .signInWithPopup(provider)
-      .then((result) => {
-        this.ngZone.run(() => {
-          this.router.navigate(['home']);
-        });
-        // this.SetUserData(result.user);
-      })
-      .catch((error) => {
-        window.alert(error);
-      });
+  async GoogleAuth(admin = false) {
+    if (this.loading()) return;
+    this.loading.set(true);
+    try {
+      const { user } = await signInWithPopup(this.auth, new GoogleAuthProvider());
+      await this.ensureProfile(user);
+      await this.finishSignIn(admin);
+    } catch {
+      this.showError('Không thể đăng nhập bằng Google. Vui lòng thử lại.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
-  /* Setting up user data when sign in with username/password,
-sign up with username/password and sign in with social auth
-provider in Firestore database using AngularFirestore + AngularFirestoreDocument service */
-  SetUserData(user: any) {
-    const userRef: AngularFirestoreDocument<any> = this.afs.doc(
-      `users/${user.uid}`
-    );
-    const userData: any = {
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      photoURL: user.photoURL,
-      emailVerified: user.emailVerified
-    };
-    return userRef.set(userData, {
-      merge: true,
-    });
+  async SendVerificationMail() {
+    if (this.loading()) return;
+    this.loading.set(true);
+    try {
+      const user = await this.getCurrentUser();
+      if (!user) {
+        await this.router.navigate(['/sign-in']);
+        return;
+      }
+      await this.ensureProfile(user);
+      await sendEmailVerification(user);
+      this.messages.add({ severity: 'success', detail: 'Đã gửi email xác thực.' });
+    } catch {
+      this.showError('Không thể gửi email xác thực. Vui lòng thử lại.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
-  // Sign out
-  SignOut() {
-    return this.afAuth.signOut().then(() => {
-      localStorage.removeItem('user');
-      location.reload();
-      this.router.navigate(['home']);
-    });
+  async ForgotPassword(email: string) {
+    if (!email.trim() || this.loading()) return;
+    this.loading.set(true);
+    try {
+      await sendPasswordResetEmail(this.auth, email.trim());
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'auth/user-not-found') {
+        this.showError('Không thể gửi yêu cầu. Vui lòng thử lại.');
+        return;
+      }
+    } finally {
+      this.loading.set(false);
+    }
+    this.messages.add({ severity: 'info', detail: 'Nếu tài khoản tồn tại, email đặt lại mật khẩu sẽ được gửi.' });
+  }
+
+  async SignOut() {
+    try {
+      await signOut(this.auth);
+      await this.router.navigate(['/']);
+    } catch {
+      this.showError('Không thể đăng xuất. Vui lòng thử lại.');
+    }
+  }
+
+  private async finishSignIn(admin: boolean) {
+    if (admin && !await this.isAdmin()) {
+      this.showError('Tài khoản này không có quyền quản trị.');
+      await this.router.navigate(['/shop']);
+      return;
+    }
+    await this.router.navigate(admin ? ['/admin'] : ['/']);
+  }
+
+  private async ensureProfile(user: User) {
+    const existing = await this.getRole(user.uid);
+    if (!existing) {
+      await setDoc(doc(this.firestore, 'users', user.uid), {
+        uid: user.uid, email: user.email, displayName: user.displayName,
+        photoURL: user.photoURL, emailVerified: user.emailVerified,
+      }, { merge: true });
+    }
+  }
+
+  private showError(detail: string) {
+    this.messages.add({ severity: 'error', detail });
   }
 }

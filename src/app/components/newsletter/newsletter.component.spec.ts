@@ -8,7 +8,7 @@ describe('NewsletterComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [NewsletterComponent]
+      imports: [NewsletterComponent],
     });
     fixture = TestBed.createComponent(NewsletterComponent);
     component = fixture.componentInstance;

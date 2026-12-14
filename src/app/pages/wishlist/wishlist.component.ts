@@ -1,39 +1,27 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { CartService } from 'src/app/core/services/cart.service';
-import { WishListService } from 'src/app/core/services/wishlist.service';
+import { WishlistService } from 'src/app/core/services/wishlist.service';
 import { Product } from 'src/app/interface/product';
+import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
 
 @Component({
   selector: 'app-wishlist',
   templateUrl: './wishlist.component.html',
-  styleUrls: ['./wishlist.component.scss'],
+  styleUrl: './wishlist.component.scss',
+  imports: [BreadcrumbComponent, VndPipe],
 })
-export class WishlistComponent implements OnInit {
-  wishList: Product[] = [];
-  quantity: number = 0;
-  constructor(
-    private messageService: MessageService,
-    private cartService: CartService,
-    private wish: WishListService
-  ) {
-    window.scrollTo(0, 0);
-  }
-  ngOnInit(): void {
-    this.wish.getWishList().subscribe((data: any) => {
-      this.wishList = data;
-    });
-  }
-  delWish(id: string) {
-    this.wish.delWish(id);
-  }
+export class WishlistComponent {
+  private readonly messages = inject(MessageService);
+  private readonly cart = inject(CartService);
+  readonly wishlist = inject(WishlistService);
+
+  delWish(id: string) { this.wishlist.delWish(id); }
+
   addToCart(product: Product) {
-    product.quantity = ++this.quantity;
-    product.sizeSelected = 'M';
-    this.cartService.addToCart(product);
-    this.messageService.add({
-      severity: 'success',
-      detail: 'Đã thêm vào giỏ hàng',
-    });
+    const size = Object.keys(product.size ?? {}).find(size => product.size[size].amount > 0);
+    const added = !!size && this.cart.addToCart({ ...product, sizeSelected: size, quantity: 1 });
+    this.messages.add({ severity: added ? 'success' : 'warn', detail: added ? 'Đã thêm vào giỏ hàng' : 'Số lượng còn lại không đủ' });
   }
 }

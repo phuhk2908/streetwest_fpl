@@ -1,75 +1,41 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { Subscription } from 'rxjs';
-import { BlogService } from 'src/app/core/services/blog.service';
-import { Blog } from 'src/app/interface/blog';
 import { CommentI } from 'src/app/interface/comment';
+import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { Table } from 'primeng/table';
+import { catchError, of } from 'rxjs';
+import { BlogService } from 'src/app/core/services/blog.service';
+import { AdminHeaderComponent } from '../../../../components/admin-header/admin-header.component';
+import { AdminSidebarComponent } from '../../../../components/admin-sidebar/admin-sidebar.component';
 
 @Component({
   selector: 'app-admin-comments',
   templateUrl: './admin-comments.component.html',
-  styleUrls: ['./admin-comments.component.scss']
+  styleUrl: './admin-comments.component.scss',
+  imports: [AdminHeaderComponent, AdminSidebarComponent, Table, ConfirmDialog],
 })
-export class AdminCommentsComponent implements OnInit, OnDestroy {
-  private subscription: Subscription = new Subscription();
-  comments: CommentI[] = [];
-  blogs: Blog[] = [];
-  stateOptions: any[] = [{ label: 'Off', value: false }, { label: 'On', value: true }];
-  clonedCm: { [s: string]: any } = {};
-  constructor(private messageService: MessageService,
-    private confirmationService: ConfirmationService, private blogService: BlogService) { }
-  ngOnInit() {
-    this.getData();
+export class AdminCommentsComponent {
+  private readonly service = inject(BlogService);
+  private readonly messages = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
+  readonly comments = toSignal(this.service.getCommentsAll().pipe(catchError(() => {
+    this.messages.add({ severity: 'error', detail: 'Không thể tải bình luận.' });
+    return of<CommentI[]>([]);
+  })), { initialValue: [] as CommentI[] });
+
+  async moderate(id: string, block: boolean) {
+    try { await this.service.updateComment(id, block); }
+    catch { this.messages.add({ severity: 'error', detail: 'Không thể đổi hiển thị bình luận.' }); }
   }
-  async getData() {
-    this.blogs = await this.blogService.getAllBlog();
-    this.blogService.getCommentsAll().subscribe(res => {
-      this.comments = res;
+
+  remove(id: string) {
+    this.confirm.confirm({
+      message: 'Xóa bình luận này?',
+      accept: async () => {
+        try { await this.service.deleteComments(id); }
+        catch { this.messages.add({ severity: 'error', detail: 'Không thể xóa bình luận.' }); }
+      },
     });
-  }
-  onRowEditInit(cm: any) {
-    console.log(cm);
-    this.clonedCm[cm?.id as string] = { ...cm };
-    console.log(this.clonedCm);
-  }
-
-  onRowEditSave(cm: any) {
-    console.log('onRowEditSave', cm);
-    this.blogService.updateComment(cm).then(() => {
-      this.messageService.add({ severity: 'success', detail: 'Cập nhật thành công' });
-      this.getData();
-    }).catch((err) => {
-      console.log(err);
-    });
-  }
-
-  onRowEditCancel(cm: any, ri: number) {
-    console.log(this.clonedCm[cm.id as string]);
-    this.comments[ri] = this.clonedCm[cm?.id as string];
-    delete this.clonedCm[cm.id as string];
-
-  }
-
-  getNameBlog(id: string) {
-    let blog = this.blogs.find((item: Blog) => item.id === id);
-    return blog?.title.slice(0, 20)
-  }
-  handleDel(id: string) {
-    this.confirmationService.confirm({
-      message: `Xác nhận xóa đơn hàng ?`,
-      icon: 'pi pi-exclamation-triangle',
-      accept: () => {
-        this.blogService.deleteComments(id).then(() => {
-          this.messageService.add({ severity: 'info', summary: 'Thông báo', detail: 'Xóa thành công' });
-          this.getData();
-        })
-      }
-    });
-  }
-  ngOnDestroy() {
-    if (this.subscription) {
-      console.log('unsubscribe');
-      this.subscription.unsubscribe();
-    }
   }
 }

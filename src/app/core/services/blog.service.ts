@@ -1,136 +1,77 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, from, map } from 'rxjs';
 import {
-  Firestore,
-  collection,
-  collectionData,
-  doc,
-  docData,
-  getDocs,
-  updateDoc,
-  query,
-  where,
-  orderBy,
-  addDoc,
-  deleteDoc,
-  startAfter,
-  limit,
-} from '@angular/fire/firestore';
+  DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, collection, deleteDoc, doc,
+  getDoc, getDocs, limit, orderBy, query, startAfter, updateDoc, where,
+} from 'firebase/firestore';
+import { Firestore } from '@angular/fire/firestore';
+import { watchDocuments } from './firestore-stream';
+import { Observable } from 'rxjs';
 import { Blog } from 'src/app/interface/blog';
 import { CommentI } from 'src/app/interface/comment';
-import { AngularFirestoreCollection } from '@angular/fire/compat/firestore';
-@Injectable({
-  providedIn: 'root',
-})
-export class BlogService {
-  constructor(private http: HttpClient, private firestore: Firestore) {
 
-  }
-  async getAllBlog() {
-    const ref = collection(this.firestore, 'blog');
-    const currentPageQuerySnapshot = await getDocs(
-      query(ref, orderBy('date', 'desc'))
-    );
-    const documentData = currentPageQuerySnapshot.docs.map((doc) => {
-      return <Blog>{
-        id: doc.id,
-        ...doc.data(),
-      };
-    });
-    return documentData;
-  }
+type Cursor = QueryDocumentSnapshot<DocumentData>;
 
-  addBlog(data: Blog) {
-    const ref = collection(this.firestore, 'blog');
-    return addDoc(ref, data);
+function readBlog(id: string, data: DocumentData): Blog {
+  const stored = data['date'];
+  let date: Timestamp | null = null;
+  if (stored instanceof Timestamp) date = stored;
+  else if (stored instanceof Date && Number.isFinite(stored.getTime())) date = Timestamp.fromDate(stored);
+  else if (stored && Number.isInteger(stored.seconds) && stored.seconds >= -62135596800 && stored.seconds < 253402300800) {
+    date = new Timestamp(stored.seconds, 0);
   }
-  getId(id: string) {
-    const catRef = doc(this.firestore, `blog/${id}`);
-    return docData(catRef) as Observable<any>;
-  }
-
-  postComment(data: CommentI) {
-    const cmtCollection = collection(this.firestore, 'comments');
-    return addDoc(cmtCollection, data);
-  }
-  async getComments(blogID: string) {
-    let comment: any[] = [];
-    const data = query(
-      collection(this.firestore, 'comments'),
-      where('blogID', '==', blogID),
-      orderBy('date', 'desc')
-    );
-    const querySnapshot = await getDocs(data);
-    querySnapshot.forEach((doc) => {
-      comment.push({
-        ...doc.data(),
-        id: doc.id,
-      });
-    });
-    return comment;
-  }
-  getCommentsAll(): Observable<any[]> {
-    const data = collection(this.firestore, 'comments');
-    return collectionData(data, { idField: 'id' }) as Observable<any[]>;
-  }
-  async updateComment(data: Blog) {
-    const ref = doc(this.firestore, `comments/${data.id}`);
-    return updateDoc(ref, { ...data });
-  }
-  deleteComments(id: string) {
-    const ref = doc(this.firestore, `comments/${id}`);
-    return deleteDoc(ref);
-  }
-
-
-  async getItems(blogID: string, page: number): Promise<Observable<any[]>> {
-    let currentPageRef;
-    if (page === 0) {
-      currentPageRef = query(
-        collection(this.firestore, 'comments'),
-        where('blogID', '==', blogID),
-        where('block', '==', true),
-        orderBy('date', 'desc'),
-        limit(5)
-      );
-    } else {
-      let current = query(
-        collection(this.firestore, 'comments'),
-        where('blogID', '==', blogID),
-        where('block', '==', true),
-        orderBy('date', 'desc'),
-        limit(page))
-      const documentSnapshots = await getDocs(current);
-      const lastVisible = documentSnapshots.docs[documentSnapshots.docs.length - 1];
-      currentPageRef = query(
-        collection(this.firestore, 'comments'),
-        where('blogID', '==', blogID),
-        where('block', '==', true),
-        orderBy("date", 'desc'),
-        startAfter(lastVisible),
-        limit(page));
-    }
-
-    let total = (await getDocs(query(collection(this.firestore, 'comments'), where('blogID', '==', blogID), where('block', '==', true)))).docs.map((doc) => doc.data());
-
-    const currentPageQuerySnapshot = await getDocs(currentPageRef);
-    const documentData = currentPageQuerySnapshot.docs.map((doc) => {
-      return {
-        id: doc.id,
-        ...doc.data(),
-      };
-    });
-    const data = [documentData, total.length];
-    return from([data]) as Observable<any>;
-  }
-  deleteBlog(id: string) {
-    const ref = doc(this.firestore, `blog/${id}`);
-    return deleteDoc(ref);
-  }
-  async updateBlog(data: Blog) {
-    const ref = doc(this.firestore, `blog/${data.id}`);
-    return updateDoc(ref, { ...data });
-  }
+  return { ...data, id, date } as Blog;
 }
 
+@Injectable({ providedIn: 'root' })
+export class BlogService {
+  constructor(private firestore: Firestore) {}
+
+  async getPublishedPage(pageSize: number, cursor?: Cursor) {
+    const posts = collection(this.firestore, 'blog');
+    const snapshot = await getDocs(query(posts, where('block', '==', true), orderBy('date', 'desc'),
+      ...(cursor ? [startAfter(cursor)] : []), limit(pageSize + 1)));
+    const page = snapshot.docs.slice(0, pageSize);
+    return {
+      posts: page.map(item => readBlog(item.id, item.data())),
+      next: snapshot.docs.length > pageSize ? page.at(-1) : undefined,
+    };
+  }
+
+  async getAllBlog() {
+    const snapshot = await getDocs(query(collection(this.firestore, 'blog'), orderBy('date', 'desc')));
+    return snapshot.docs.map(item => readBlog(item.id, item.data()));
+  }
+
+  async getBlog(id: string, admin = false) {
+    try {
+      const snapshot = await getDoc(doc(this.firestore, 'blog', id));
+      const data = snapshot.data();
+      return data && (admin || data['block'] === true) ? readBlog(snapshot.id, data) : null;
+    } catch (error) {
+      if (!admin && (error as { code?: string }).code === 'permission-denied') return null;
+      throw error;
+    }
+  }
+
+  addBlog(data: Blog) { return addDoc(collection(this.firestore, 'blog'), data); }
+  deleteBlog(id: string) { return deleteDoc(doc(this.firestore, 'blog', id)); }
+  updateBlog(id: string, data: Omit<Blog, 'id'>) { return updateDoc(doc(this.firestore, 'blog', id), { ...data }); }
+
+  postComment(data: CommentI) { return addDoc(collection(this.firestore, 'comments'), data); }
+  getCommentsAll() {
+    return watchDocuments(query(collection(this.firestore, 'comments'), orderBy('date', 'desc'))) as Observable<CommentI[]>;
+  }
+  updateComment(id: string, block: boolean) { return updateDoc(doc(this.firestore, 'comments', id), { block }); }
+  deleteComments(id: string) { return deleteDoc(doc(this.firestore, 'comments', id)); }
+
+  async getComments(blogId: string, pageSize: number, cursor?: Cursor) {
+    const snapshot = await getDocs(query(collection(this.firestore, 'comments'),
+      where('blogID', '==', blogId), where('block', '==', true), orderBy('date', 'desc'),
+      ...(cursor ? [startAfter(cursor)] : []), limit(pageSize + 1)));
+    const page = snapshot.docs.slice(0, pageSize);
+    return {
+      comments: page.map(item => ({ ...item.data(), id: item.id } as CommentI)),
+      next: snapshot.docs.length > pageSize ? page.at(-1) : undefined,
+    };
+  }
+}

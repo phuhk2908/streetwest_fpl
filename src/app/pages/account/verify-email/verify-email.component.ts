@@ -1,13 +1,15 @@
-import {Component, OnInit} from '@angular/core';
-import {AuthService} from "../../../core/services/auth/auth.service";
+import { Component, OnInit } from '@angular/core';
+import { AuthService } from '../../../core/services/auth/auth.service';
+
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-verify-email',
   templateUrl: './verify-email.component.html',
   styleUrls: ['./verify-email.component.scss'],
+  imports: [RouterLink],
 })
 export class VerifyEmailComponent implements OnInit {
-  constructor(public authService: AuthService) {
-  }
+  constructor(public authService: AuthService) {}
   ngOnInit() {}
 }

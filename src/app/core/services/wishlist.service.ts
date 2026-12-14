@@ -1,38 +1,32 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { Product } from 'src/app/interface/product';
-import { BehaviorSubject } from 'rxjs';
-import { Firestore, collection, addDoc } from '@angular/fire/firestore';
 
-@Injectable({
-    providedIn: 'root',
-})
-export class WishListService {
-    wishList = new BehaviorSubject<Product[]>([]);
-    constructor(private firestore: Firestore) { }
-    getWishList() {
-        let wi:Product[]  = JSON.parse(localStorage.getItem('wish')!);
-        if(wi){
-            this.wishList.next(wi);
-        }
-        return this.wishList.asObservable();
-    }
+@Injectable({ providedIn: 'root' })
+export class WishlistService {
+  private readonly state = signal<Product[]>(this.readSaved());
+  readonly items = this.state.asReadonly();
 
-    addWishList(product: Product) {
-        let index = this.wishList.value.findIndex(item => item.id === product.id);
-        if (index < 0) {
-            const currentWishList = this.wishList.value;
-            const updatedWishList = [...currentWishList, product];
-            this.wishList.next(updatedWishList);
-            localStorage.setItem('wish',JSON.stringify(this.wishList.value));
-            return ''
-        } else {
-            return 'Đã có trong danh sách'
-        }
+  addWishList(product: Product) {
+    if (this.items().some(item => item.id === product.id)) return 'Đã có trong danh sách';
+    this.save([...this.items(), product]);
+    return '';
+  }
 
+  delWish(id: string) {
+    this.save(this.items().filter(item => item.id !== id));
+  }
+
+  private readSaved(): Product[] {
+    try {
+      const parsed: unknown = JSON.parse(localStorage.getItem('wish') ?? '[]');
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.id === 'string') : [];
+    } catch {
+      return [];
     }
-    delWish(id: string) {
-        const currentWishList = this.wishList.value.filter(item => item.id !== id);
-        localStorage.setItem('wish',JSON.stringify(currentWishList));
-        this.wishList.next(currentWishList);
-    }
+  }
+
+  private save(items: Product[]) {
+    this.state.set(items);
+    try { localStorage.setItem('wish', JSON.stringify(items)); } catch { /* Available for this session. */ }
+  }
 }

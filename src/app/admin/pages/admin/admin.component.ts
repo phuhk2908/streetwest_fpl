@@ -1,21 +1,22 @@
 import { Component, OnInit } from '@angular/core';
 import { AuthService } from 'src/app/core/services/auth/auth.service';
+import { AdminSidebarComponent } from '../../../components/admin-sidebar/admin-sidebar.component';
+import { AdminHeaderComponent } from '../../../components/admin-header/admin-header.component';
 
 @Component({
   selector: 'app-admin',
   templateUrl: './admin.component.html',
   styleUrls: ['./admin.component.scss'],
+  imports: [AdminSidebarComponent, AdminHeaderComponent],
 })
 export class AdminComponent implements OnInit {
   data: any;
   options: any;
 
-  constructor(public authService: AuthService) {
-
-  }
+  constructor(public authService: AuthService) {}
 
   ngOnInit() {
-    this.authService.isAdmin()
+    this.authService.isAdmin();
     const documentStyle = getComputedStyle(document.documentElement);
     const textColor = documentStyle.getPropertyValue('--text-color');
     const textColorSecondary = documentStyle.getPropertyValue(

@@ -1,0 +1,38 @@
+<app-admin-sidebar />
+<section class="dashboard container">
+  <app-admin-header />
+  <h1 class="h4 my-3">Đơn hàng</h1>
+  <p-table #table [value]="orders()" [paginator]="true" [rows]="10" dataKey="id" [globalFilterFields]="['id', 'fullName', 'phone']">
+    <ng-template #caption>
+      <input class="form-control" aria-label="Tìm đơn hàng" placeholder="Tìm đơn hàng" (input)="table.filterGlobal($any($event.target).value, 'contains')" />
+    </ng-template>
+    <ng-template #header><tr><th scope="col">Khách hàng</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></ng-template>
+    <ng-template #body let-order>
+      <tr>
+        <td>{{ order.fullName }}</td><td>{{ order.total | vnd }}</td>
+        <td><p-select [ngModel]="order.status" (ngModelChange)="updateStatus(order, $event)" [options]="statuses" optionLabel="label"
+          optionValue="value" [disabled]="busy()" appendTo="body" ariaLabel="Trạng thái đơn hàng" /></td>
+        <td class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-dark btn-sm" (click)="show(order)">Chi tiết</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="remove(order.id)">Xóa</button>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</section>
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" />
+<p-drawer position="right" header="Chi tiết đơn hàng" [visible]="!!selected()" (onHide)="selected.set(null)" [style]="{ width: 'min(34rem, 100vw)' }">
+  @if (selected(); as order) {
+    <p>{{ order.fullName }} · {{ order.phone }}</p>
+    <p>{{ order.address }}, {{ order.city }}</p>
+    @if (detail(); as details) {
+      <ul>
+        @for (item of details.cart; track $index) {
+          <li>{{ item.name }} – {{ item.sizeSelected }} × {{ item.quantity }} · {{ item.price | vnd }}</li>
+        }
+      </ul>
+      <p>Tổng tiền: {{ details.total | vnd }}</p>
+    } @else if (failed()) { <p role="alert">Không thể tải chi tiết.</p> }
+    @else { <p role="status">Đang tải chi tiết…</p> }
+  }
+</p-drawer>

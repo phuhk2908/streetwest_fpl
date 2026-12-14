@@ -8,7 +8,7 @@ describe('FirstBannerComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [FirstBannerComponent]
+      imports: [FirstBannerComponent],
     });
     fixture = TestBed.createComponent(FirstBannerComponent);
     component = fixture.componentInstance;

@@ -1,6 +1,11 @@
-<app-home-carousel></app-home-carousel>
-<app-home-category></app-home-category>
-<app-home-new-arrivals [productsNew]="productsNew"></app-home-new-arrivals>
-<app-first-banner></app-first-banner>
-<app-home-featured-product [productsFeature]="productsFeature"></app-home-featured-product>
-<app-newsletter></app-newsletter>
+<app-home-carousel />
+<app-home-category />
+@if (loading()) {
+  <p class="container" role="status">Đang tải sản phẩm…</p>
+} @else if (error()) {
+  <p class="container" role="alert">Không thể tải sản phẩm.</p>
+}
+@if (productsNew().length) { <app-product-rail title="Sản phẩm mới" [products]="productsNew()" /> }
+<app-first-banner />
+@if (productsFeature().length) { <app-product-rail title="Sản phẩm nổi bật" [products]="productsFeature()" /> }
+<app-newsletter />

@@ -1,32 +1,25 @@
-import { AfterViewInit, Component, OnInit } from '@angular/core';
-import { AuthService } from "../../../core/services/auth/auth.service";
+import { Component, inject } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth/auth.service';
 
 @Component({
   selector: 'app-register',
   templateUrl: './register.component.html',
-  styleUrls: ['./register.component.scss'],
+  styleUrl: './register.component.scss',
+  imports: [ReactiveFormsModule, RouterLink],
 })
-export class RegisterComponent implements OnInit, AfterViewInit {
-  constructor(public authService: AuthService) {
+export class RegisterComponent {
+  readonly auth = inject(AuthService);
+  readonly form = inject(FormBuilder).nonNullable.group({
+    name: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
+  });
 
-    window.scrollTo(0, 0);
-
+  submit() {
+    if (this.form.invalid) return;
+    const { email, password, name } = this.form.getRawValue();
+    return this.auth.signUp(email, password, name);
   }
-  ngOnInit() { }
-
-  ngAfterViewInit() {
-    this.addValueWithEnterButton();
-  }
-
-  addValueWithEnterButton() {
-    const emailValue = document.querySelector('#userEmail') as HTMLInputElement
-    const passwordValue = document.querySelector('#userPwd') as HTMLInputElement
-    const usernameValue = document.querySelector('#username') as HTMLInputElement
-    window.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        this.authService.SignUp(emailValue.value, passwordValue.value, usernameValue.value);
-      }
-    })
-  }
-
 }

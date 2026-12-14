@@ -1,26 +1,20 @@
-import { Component } from '@angular/core';
-import { Observable } from 'rxjs/internal/Observable';
-import { BreadcrumbsService } from 'src/app/core/services/breadcrumb.services';
-interface Breadcrumb {
-  label: string;
-  url: string;
-}
+import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
+
 @Component({
   selector: 'app-breadcrumb',
   templateUrl: './breadcrumb.component.html',
-  styleUrls: ['./breadcrumb.component.scss']
+  styleUrl: './breadcrumb.component.scss',
+  imports: [RouterLink],
 })
-
 export class BreadcrumbComponent {
-  breadcrumbs$: Observable<Breadcrumb[]>;
-  label: string = '';
-  constructor(private readonly breadcrumbService: BreadcrumbsService) {
-    this.breadcrumbs$ = breadcrumbService.breadcrumbs$;
-    this.breadcrumbs$.subscribe((item: Breadcrumb[]) => {
-      if (item.length > 0) {
-        let breadcrumbLast = item.slice(-1)
-        this.label = breadcrumbLast[0]['label'];
-      }
-    })
-  }
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  readonly label = toSignal(this.router.events.pipe(
+    filter(event => event instanceof NavigationEnd),
+    startWith(null),
+    map(() => [...this.route.snapshot.pathFromRoot].reverse().find(route => route.data['breadcrumb'])?.data['breadcrumb'] as string | undefined),
+  ));
 }

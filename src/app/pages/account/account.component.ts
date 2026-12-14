@@ -1,30 +1,15 @@
-import { Component, OnInit } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth/auth.service';
-import { animate, style, transition, trigger } from '@angular/animations';
 
 @Component({
   selector: 'app-account',
   templateUrl: './account.component.html',
-  styleUrls: ['./account.component.scss'],
-  animations: [
-    trigger('enterAnimation', [
-      transition(':enter', [
-        style({  opacity: 0 }),
-        animate('300ms', style({ opacity: 1 })),
-      ]),
-      transition(':leave', [
-        style({  opacity: 1 }),
-        animate('300ms', style({ opacity: 0 })),
-      ]),
-    ]),
-  ],
+  styleUrl: './account.component.scss',
+  imports: [NgOptimizedImage, RouterLink, RouterOutlet],
 })
-export class AccountComponent implements OnInit {
-  constructor(public authService: AuthService) {}
-
-  show = false;
-
-  ngOnInit() {}
-
-  user = JSON.parse(localStorage.getItem('user')!);
+export class AccountComponent {
+  readonly auth = inject(AuthService);
+  readonly show = signal(false);
 }

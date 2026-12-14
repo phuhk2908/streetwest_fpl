@@ -1,12 +1,4 @@
 /* You can add global styles to this file, and also import other style files */
-@import 'ngx-owl-carousel-o/lib/styles/scss/owl.carousel';
-@import 'ngx-owl-carousel-o/lib/styles/scss/owl.theme.default';
-@import "node_modules/bootstrap/scss/bootstrap.scss";
-@import "primeng/resources/themes/lara-light-blue/theme.css";
-@import "primeng/resources/primeng.css";
-@import "primeicons/primeicons.css";
-@import url(../node_modules//quill/dist/quill.snow.css);
-@import url(../node_modules//quill/dist/quill.core.css);
 
 html,
 body {
@@ -15,8 +7,7 @@ body {
 
 body {
   margin: 0;
-  //font-family: Roboto, "Helvetica Neue", sans-serif;
-  font-family: var(--font-family);
+  font-family: var(--bs-body-font-family);
 }
 
 .ptb-100 {

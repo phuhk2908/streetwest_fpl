@@ -1,20 +1,32 @@
 <div class="container ptb-100 d-flex justify-content-center">
-
-<div>
-    <div *ngIf="authService.userData as user">
-      <p class="text-center">Chúng tôi đã gửi thông tin xác thực email qua <strong>{{user.email}}</strong>.</p>
-      <p class="">Vui lòng kiểm tra email và nhấn vào đường link để xác thực email.</p>
+  <div>
+    @if (authService.userData; as user) {
+    <div>
+      <p class="text-center">
+        Chúng tôi đã gửi thông tin xác thực email qua
+        <strong>{{ user.email }}</strong
+        >.
+      </p>
+      <p class="">
+        Vui lòng kiểm tra email và nhấn vào đường link để xác thực email.
+      </p>
       <div>
-        <button class="btn btn-primary resend-btn mb-3" (click)="authService.SendVerificationMail()">
-          <i class="fa-solid fa-rotate-right"></i>
+        <button
+          class="btn btn-primary resend-btn mb-3"
+          (click)="authService.SendVerificationMail()"
+        >
+          <i class="bi bi-arrow-clockwise"></i>
           Gửi lại xác thực email
         </button>
       </div>
       <div class="redirectToLogin">
-        <span>Đã có tài khoản ?<a class="redirect" routerLink="/sign-in"> Sign in</a></span>
+        <span
+          >Đã có tài khoản ?<a class="redirect" routerLink="/sign-in">
+            Sign in</a
+          ></span
+        >
       </div>
     </div>
+    }
   </div>
-
-
 </div>

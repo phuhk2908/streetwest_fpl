@@ -1,0 +1,43 @@
+<section class="container py-4">
+  @if (loading()) { <p role="status">Đang tải bài viết…</p> }
+  @else if (post(); as article) {
+    <article>
+      <h1>{{ article.title }}</h1>
+      @if (article.date; as date) { <p><time>{{ date.toDate() | date: 'dd/MM/yyyy' }}</time></p> }
+      <img [src]="article.thumbnail" [alt]="article.title" class="img-fluid mb-4" />
+      <div class="render" [innerHTML]="article.content"></div>
+    </article>
+    <hr />
+    <h2 class="h4">Bình luận</h2>
+    @for (comment of comments(); track comment.id) {
+      <article class="mb-3">
+        <h3 class="h6">{{ comment.name }}</h3>
+        <p>{{ +comment.date * 1000 | date: 'dd/MM/yyyy' }}</p>
+        <p>{{ comment.content }}</p>
+      </article>
+    } @empty {
+      @if (!loadingComments() && !commentError()) { <p>Chưa có bình luận.</p> }
+    }
+    @if (commentError()) { <p role="alert">{{ commentError() }}</p> }
+    @if (more() || commentError()) {
+      <button class="btn btn-outline-dark mb-3" type="button" (click)="loadComments()" [disabled]="loadingComments()">
+        {{ loadingComments() ? 'Đang tải…' : 'Xem thêm bình luận' }}
+      </button>
+    }
+    @if (auth.isLoggedIn) {
+      <form [formGroup]="form" (ngSubmit)="postComment()">
+        <label class="form-label" for="comment-name">Tên hiển thị</label>
+        <input class="form-control mb-2" id="comment-name" formControlName="name" maxlength="120" />
+        <label class="form-label" for="comment">Bình luận</label>
+        <textarea class="form-control mb-2" id="comment" rows="4" formControlName="content" maxlength="2000" required></textarea>
+        <button class="btn btn-dark" type="submit" [disabled]="posting() || form.invalid">Đăng bình luận</button>
+      </form>
+    } @else {
+      <a routerLink="/sign-in">Đăng nhập để bình luận</a>
+    }
+  } @else {
+    <p role="status">{{ failed() ? 'Không thể tải bài viết.' : 'Không tìm thấy bài viết.' }}</p>
+    <a routerLink="/blog">Xem các bài viết</a>
+  }
+</section>
+<app-newsletter />
