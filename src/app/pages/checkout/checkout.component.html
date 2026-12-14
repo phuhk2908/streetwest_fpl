@@ -30,20 +30,35 @@
             <label class="form-label" for="address">Địa chỉ</label>
             <input class="form-control mb-3" id="address" formControlName="address" autocomplete="street-address" required />
             <label class="form-label" for="city">Thành phố</label>
-            <input class="form-control mb-3" id="city" formControlName="city" autocomplete="address-level2" required />
+              <input class="form-control mb-3" id="city" formControlName="city" autocomplete="address-level2" required />
           </div>
           <div class="col-lg-6 order-details">
             <h2 class="h3">Đơn hàng</h2>
             @if (cart.items().length) {
-              <p>Tạm tính: {{ cart.totals().subtotal | vnd }}</p>
-              <p>Phí giao hàng: {{ cart.totals().shipping | vnd }}</p>
-              <p><strong>Tổng dự kiến: {{ cart.totals().total | vnd }}</strong></p>
+              @if (currentQuote(); as quote) {
+                <div class="alert alert-warning" role="status">
+                  <p>Giá hoặc phí giao hàng đã thay đổi. Vui lòng kiểm tra và xác nhận lại.</p>
+                  <ul class="mb-0">
+                    @for (item of quote.items; track item.id + '/' + item.sizeSelected) {
+                      <li>{{ item.name }} – {{ item.sizeSelected }}: {{ item.quantity }} × {{ item.price | vnd }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+              <p>Tạm tính: {{ totals().subtotal | vnd }}</p>
+              <p>Phí giao hàng: {{ totals().shipping | vnd }}</p>
+              <p><strong>{{ currentQuote() ? 'Tổng mới' : 'Tổng dự kiến' }}: {{ totals().total | vnd }}</strong></p>
               <p>Thanh toán khi giao hàng</p>
-              <button class="btn btn-dark me-2" type="submit" [disabled]="busy() || formCheckout.invalid">
-                {{ busy() ? 'Đang đặt hàng…' : 'Đặt hàng' }}
+              <button class="btn btn-dark me-2" type="submit" [disabled]="busy() || recoveryNeeded() || formCheckout.invalid">
+                {{ busy() ? 'Đang kiểm tra…' : currentQuote() ? 'Xác nhận giá mới và đặt hàng' : 'Đặt hàng' }}
               </button>
             } @else {
               <p>Giỏ hàng đang trống.</p>
+            }
+            @if (recoveryNeeded()) {
+              <button class="btn btn-outline-dark me-2" type="button" [disabled]="busy()" (click)="recover()">
+                Kiểm tra đơn hàng trước
+              </button>
             }
             <a class="btn btn-outline-dark" routerLink="/cart">Quay lại giỏ hàng</a>
           </div>

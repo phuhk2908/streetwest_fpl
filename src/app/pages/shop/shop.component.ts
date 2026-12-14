@@ -6,11 +6,11 @@ import { MessageService } from 'primeng/api';
 import { Slider } from 'primeng/slider';
 import { Subject, combineLatest, debounceTime } from 'rxjs';
 import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
-import { VndPipe } from '../../core/pipe/format.pipe';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
 import { OrderByDirection } from '@angular/fire/firestore';
 import { CartService } from '../../core/services/cart.service';
-import { ProductFilter, ProductService } from '../../core/services/product.services';
-import { WishListService } from '../../core/services/wishlist.service';
+import { ProductFilter, ProductService } from '../../core/services/product.service';
+import { WishlistService } from '../../core/services/wishlist.service';
 import { Category, Product } from '../../interface/product';
 
 type CatalogPage = Awaited<ReturnType<ProductService['getPage']>>;
@@ -27,11 +27,10 @@ export class ShopComponent implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly messages = inject(MessageService);
   private readonly cart = inject(CartService);
-  private readonly wishlist = inject(WishListService);
+  private readonly wishlist = inject(WishlistService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly priceChanges = new Subject<void>();
   private cursors: Array<CatalogPage['next']> = [];
-  private searchCatalog?: Promise<Product[]>;
   private request = 0;
   private keywords = '';
   private categorySlug = '';
@@ -100,28 +99,11 @@ export class ShopComponent implements OnInit {
       const filter: ProductFilter = {
         category: category?.id ?? '', bounds: this.hasPriceFilter ? this.prices : null, sort: this.sort,
       };
-      let result: CatalogPage;
-      if (this.keywords) {
-        this.searchCatalog ??= this.productService.getSearchCatalog().catch(error => {
-          this.searchCatalog = undefined;
-          throw error;
-        });
-        const keyword = this.keywords;
-        const products = (await this.searchCatalog).filter(product =>
-          product.name.toLocaleLowerCase('vi').includes(keyword) &&
-          (!filter.category || product.idCategory === filter.category) &&
-          (!filter.bounds || (product.price >= filter.bounds[0] && product.price <= filter.bounds[1])))
-          .sort((a, b) => (a.price - b.price) * (filter.sort === 'asc' ? 1 : -1));
-        if (request !== this.request) return;
-        this.products.set(products.slice(index * pageSize, (index + 1) * pageSize));
-        this.next.set((index + 1) * pageSize < products.length);
-      } else {
-        result = await this.productService.getPage(filter, pageSize, this.cursors[index]);
-        if (request !== this.request) return;
-        this.products.set(result.products);
-        this.cursors[index + 1] = result.next;
-        this.next.set(!!result.next);
-      }
+      const result = await this.productService.getPage(filter, pageSize, this.cursors[index], this.keywords);
+      if (request !== this.request) return;
+      this.products.set(result.products);
+      this.cursors[index + 1] = result.next;
+      this.next.set(!!result.next);
       this.page.set(index);
     } catch {
       if (request === this.request) this.error.set('Không thể tải sản phẩm. Vui lòng thử lại.');

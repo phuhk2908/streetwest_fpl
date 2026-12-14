@@ -1,11 +1,13 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Functions } from '@angular/fire/functions';
 import { httpsCallable } from 'firebase/functions';
-import { BillingDetails, Receipt } from 'src/app/interface/order';
+import { BillingDetails, CheckoutQuote, CheckoutRecovery, CheckoutResult, Receipt } from 'src/app/interface/order';
+import { AuthService } from './auth/auth.service';
 import { Product } from 'src/app/interface/product';
 
 export type CartLine = Product & { sizeSelected: string; quantity: number };
-const sameLine = (a: CartLine, b: CartLine) => a.id === b.id && a.sizeSelected === b.sizeSelected;
+type LineKey = Pick<CartLine, 'id' | 'sizeSelected'>;
+const sameLine = (a: LineKey, b: LineKey) => a.id === b.id && a.sizeSelected === b.sizeSelected;
 
 @Injectable({ providedIn: 'root' })
 export class CartService {
@@ -13,12 +15,12 @@ export class CartService {
   readonly items = this.lines.asReadonly();
   readonly totals = computed(() => {
     const subtotal = this.items().reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const shipping = subtotal && subtotal <= 300000 ? 15000 : 0;
+    const shipping = this.items().length && subtotal <= 300000 ? 15000 : 0;
     return { subtotal, shipping, total: subtotal + shipping };
   });
-  private pending = this.readPending();
+  private readonly pending = new Map<string, string>();
 
-  constructor(private functions: Functions) {}
+  constructor(private functions: Functions, private auth: AuthService) {}
 
   addToCart(item: CartLine) {
     const maximum = item.size[item.sizeSelected]?.amount ?? 0;
@@ -42,35 +44,68 @@ export class CartService {
     this.saveCart(this.items().filter(line => !sameLine(line, item)));
   }
 
-  async createOrder(billing: BillingDetails) {
-    const submitted = this.lines();
-    const items = submitted.map(({ id, sizeSelected, quantity }) => ({ productId: id, size: sizeSelected, quantity }));
-    if (items.length === 0) throw new Error('The cart is empty.');
-    const normalized = {
-      fullName: billing.fullName.trim(), phone: billing.phone.trim(),
-      address: billing.address.trim(), city: billing.city.trim(),
-    };
-    const payload = new TextEncoder().encode(JSON.stringify({ billing: normalized, items }));
-    const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', payload)),
-      byte => byte.toString(16).padStart(2, '0')).join('');
-    if (this.pending?.fingerprint !== fingerprint) {
-      this.pending = { fingerprint, requestId: crypto.randomUUID() };
-      this.persist('streetwest-checkout', this.pending);
-    }
-    const pending = this.pending;
-    const { data } = await httpsCallable<unknown, Receipt>(this.functions, 'checkout')({
-      billing: normalized, items, requestId: pending.requestId,
+  matchesCart(quote: CheckoutQuote) {
+    const lines = this.items();
+    return quote.items.length === lines.length && lines.every(line =>
+      quote.items.some(item => sameLine(line, item) && line.quantity === item.quantity));
+  }
+
+  async recoverPendingOrder(): Promise<CheckoutRecovery | null> {
+    const user = await this.auth.getCurrentUser();
+    return user ? this.recoverFor(user.uid) : null;
+  }
+
+  async createOrder(billing: BillingDetails, quote: CheckoutQuote | null): Promise<CheckoutResult | CheckoutRecovery> {
+    const user = await this.auth.getCurrentUser();
+    if (!user) throw new Error('Sign in to place an order.');
+
+    const recovered = await this.recoverFor(user.uid);
+    if (recovered) return recovered;
+
+    const submitted = this.items();
+    if (!submitted.length) throw new Error('The cart is empty.');
+    if (quote && !this.matchesCart(quote)) throw new Error('The cart changed after the quote was shown.');
+
+    const items = submitted.map(line => ({
+      productId: line.id,
+      size: line.sizeSelected,
+      quantity: line.quantity,
+      expectedUnitPrice: quote?.items.find(item => sameLine(item, line))?.price ?? line.price,
+    }));
+    const requestId = crypto.randomUUID();
+    this.savePending(user.uid, requestId);
+    const { data } = await httpsCallable<unknown, CheckoutResult>(this.functions, 'checkout')({
+      billing, items, requestId, expectedTotal: quote?.total ?? this.totals().total,
     });
-    if (this.pending === pending) {
-      this.pending = undefined;
-      this.persist('streetwest-checkout', null);
-    }
+    await this.verifyUser(user.uid);
+    if (!('kind' in data)) this.applyReceipt(data);
+    this.savePending(user.uid, null);
+    return data;
+  }
+
+  private async recoverFor(uid: string): Promise<CheckoutRecovery | null> {
+    const requestId = this.readPending(uid);
+    if (!requestId) return null;
+
+    const { data } = await httpsCallable<{ requestId: string }, CheckoutRecovery>(
+      this.functions, 'recoverCheckout',
+    )({ requestId });
+    await this.verifyUser(uid);
+    if (data.kind === 'placed') this.applyReceipt(data.receipt);
+    this.savePending(uid, null);
+    return data;
+  }
+
+  private async verifyUser(uid: string) {
+    if ((await this.auth.getCurrentUser())?.uid !== uid) throw new Error('The signed-in account changed.');
+  }
+
+  private applyReceipt(receipt: Receipt) {
     this.saveCart(this.items().flatMap(line => {
-      const ordered = submitted.find(item => sameLine(item, line));
+      const ordered = receipt.items.find(item => sameLine(item, line));
       if (!ordered) return [line];
       return line.quantity > ordered.quantity ? [{ ...line, quantity: line.quantity - ordered.quantity }] : [];
     }));
-    return data;
   }
 
   private readCart(): CartLine[] {
@@ -82,12 +117,33 @@ export class CartService {
     } catch { return []; }
   }
 
-  private readPending(): { fingerprint: string; requestId: string } | undefined {
+  private readPending(uid: string) {
+    const requestId = this.pending.get(uid);
+    if (requestId) return requestId;
     try {
-      const saved = JSON.parse(sessionStorage.getItem('streetwest-checkout') ?? 'null');
-      return saved && /^[a-f0-9]{64}$/.test(saved.fingerprint) && /^[a-f0-9-]{36}$/.test(saved.requestId)
-        ? { fingerprint: saved.fingerprint, requestId: saved.requestId } : undefined;
-    } catch { return undefined; }
+      const saved = sessionStorage.getItem(`streetwest-checkout:${uid}`);
+      if (saved && /^[a-f0-9-]{36}$/.test(saved)) return saved;
+
+      // Carry unresolved attempts forward from the previous client build.
+      const legacy: unknown = JSON.parse(sessionStorage.getItem('streetwest-checkout') ?? 'null');
+      const legacyId = (legacy as { requestId?: unknown } | null)?.requestId;
+      if (typeof legacyId === 'string' && /^[a-f0-9-]{36}$/.test(legacyId)) {
+        this.savePending(uid, legacyId);
+        sessionStorage.removeItem('streetwest-checkout');
+        return legacyId;
+      }
+    } catch { /* Checkout still works in memory when storage is blocked. */ }
+    return null;
+  }
+
+  private savePending(uid: string, requestId: string | null) {
+    if (requestId) this.pending.set(uid, requestId);
+    else this.pending.delete(uid);
+    try {
+      const key = `streetwest-checkout:${uid}`;
+      if (requestId) sessionStorage.setItem(key, requestId);
+      else sessionStorage.removeItem(key);
+    } catch { /* Checkout still works in memory when storage is blocked. */ }
   }
 
   private saveCart(items: CartLine[]) {

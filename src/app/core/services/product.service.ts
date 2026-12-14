@@ -10,6 +10,7 @@ import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage
 import { Observable, map } from 'rxjs';
 import { watchDocuments } from './firestore-stream';
 import { Category, Product } from 'src/app/interface/product';
+import { buildSearchGrams, normalizeSearchText, searchGram } from '../../../../functions/catalog-search.mjs';
 
 export interface ProductFilter {
   category: string;
@@ -60,31 +61,45 @@ export class ProductService {
     return { newest: read(newest), featured: read(featured) };
   }
 
-  async getPage(filter: ProductFilter, pageSize: number, cursor?: Cursor) {
+  async getPage(filter: ProductFilter, pageSize: number, cursor?: Cursor, keyword = '') {
     const conditions: QueryConstraint[] = [];
+    const normalized = normalizeSearchText(keyword);
+    if (normalized) conditions.push(where('searchGrams', 'array-contains', searchGram(normalized)));
     if (filter.category) conditions.push(where('idCategory', '==', filter.category));
     if (filter.bounds) conditions.push(where('price', '>=', filter.bounds[0]), where('price', '<=', filter.bounds[1]));
     conditions.push(orderBy('price', filter.sort));
-    if (cursor) conditions.push(startAfter(cursor));
-    const snapshot = await getDocs(query(collection(this.firestore, 'products'), ...conditions, limit(pageSize + 1)));
-    const page = snapshot.docs.slice(0, pageSize);
-    return {
-      products: page.map(item => readProduct({ ...item.data(), id: item.id })),
-      next: snapshot.docs.length > pageSize ? page.at(-1) : undefined,
-    };
+
+    const collectionRef = collection(this.firestore, 'products');
+    const page: Cursor[] = [];
+    // A gram is an indexed candidate filter. For longer searches, verify the
+    // whole name in bounded batches and resume from the last scanned candidate.
+    const size = normalized ? Math.max(24, pageSize + 1) : pageSize + 1;
+    const maximumBatches = normalized ? 4 : 1;
+    let boundary = cursor;
+    for (let i = 0; i < maximumBatches; i++) {
+      const snapshot = await getDocs(query(collectionRef, ...conditions,
+        ...(boundary ? [startAfter(boundary)] : []), limit(size)));
+      for (const item of snapshot.docs) {
+        const name = item.data()['name'];
+        if (normalized && (typeof name !== 'string' || !normalizeSearchText(name).includes(normalized))) continue;
+        if (page.length === pageSize) return this.readPage(page, page.at(-1));
+        page.push(item);
+      }
+      if (snapshot.size < size) return this.readPage(page);
+      boundary = snapshot.docs.at(-1);
+    }
+    return this.readPage(page, boundary);
   }
 
-  // Firestore does not support substring search. Reuse a single snapshot while a search is open.
-  async getSearchCatalog() {
-    const snapshot = await getDocs(collection(this.firestore, 'products'));
-    return snapshot.docs.map(item => readProduct({ ...item.data(), id: item.id }));
+  private readPage(page: Cursor[], next?: Cursor) {
+    return { products: page.map(item => readProduct({ ...item.data(), id: item.id })), next };
   }
 
   async addProduct(data: Omit<Product, 'id' | 'slug'>) {
     const product = doc(collection(this.firestore, 'products'));
     const base = data.name.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().replace(/đ/g, 'd')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'san-pham';
-    await setDoc(product, { ...data, slug: `${base}-${product.id}` });
+    await setDoc(product, { ...data, slug: `${base}-${product.id}`, searchGrams: buildSearchGrams(data.name) });
   }
 
   async updateProductByID({ id, ...data }: Product, previousSizes: Product['size']) {
@@ -98,7 +113,7 @@ export class ProductService {
             Number(current[size].sold ?? 0) !== Number(previousSizes[size]?.sold ?? 0))) {
         throw new Error('Inventory changed. Reopen the product before saving.');
       }
-      transaction.update(reference, data);
+      transaction.update(reference, { ...data, searchGrams: buildSearchGrams(data.name) });
     });
   }
 

@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { VndPipe } from '../../core/pipe/format.pipe';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
 import { Product } from '../../interface/product';
 
 @Component({

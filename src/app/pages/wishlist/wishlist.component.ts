@@ -1,10 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { CartService } from 'src/app/core/services/cart.service';
-import { WishListService } from 'src/app/core/services/wishlist.service';
+import { WishlistService } from 'src/app/core/services/wishlist.service';
 import { Product } from 'src/app/interface/product';
 import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
-import { VndPipe } from '../../core/pipe/format.pipe';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
 
 @Component({
   selector: 'app-wishlist',
@@ -15,7 +15,7 @@ import { VndPipe } from '../../core/pipe/format.pipe';
 export class WishlistComponent {
   private readonly messages = inject(MessageService);
   private readonly cart = inject(CartService);
-  readonly wishlist = inject(WishListService);
+  readonly wishlist = inject(WishlistService);
 
   delWish(id: string) { this.wishlist.delWish(id); }
 

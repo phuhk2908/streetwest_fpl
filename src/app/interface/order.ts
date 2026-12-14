@@ -18,10 +18,16 @@ export type OrderLine = Pick<Product, 'id' | 'name' | 'price' | 'img'> & {
   sizeSelected: string;
 };
 
-export interface Receipt extends OrderTotals {
-  id: string;
+export interface CheckoutQuote extends OrderTotals {
   items: OrderLine[];
 }
+
+export interface Receipt extends CheckoutQuote {
+  id: string;
+}
+
+export type CheckoutResult = Receipt | { kind: 'price-changed'; quote: CheckoutQuote };
+export type CheckoutRecovery = { kind: 'placed'; receipt: Receipt } | { kind: 'released' | 'removed' };
 
 export interface Order extends BillingDetails {
   id: string;

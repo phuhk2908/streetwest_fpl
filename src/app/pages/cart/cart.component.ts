@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartService } from 'src/app/core/services/cart.service';
 import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
-import { VndPipe } from '../../core/pipe/format.pipe';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
 
 @Component({
   selector: 'app-cart',

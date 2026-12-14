@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { CartService } from '../../core/services/cart.service';
-import { WishListService } from '../../core/services/wishlist.service';
+import { WishlistService } from '../../core/services/wishlist.service';
 
 @Component({
   selector: 'app-header',
@@ -12,7 +12,7 @@ import { WishListService } from '../../core/services/wishlist.service';
 })
 export class HeaderComponent {
   private readonly cart = inject(CartService);
-  private readonly wish = inject(WishListService);
+  private readonly wish = inject(WishlistService);
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
   readonly visible = signal(true);

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { buildSearchGrams } from '../../functions/catalog-search.mjs';
 
 const projectId = 'demo-streetwest';
 const id = randomUUID().slice(0, 8);
@@ -10,6 +11,7 @@ const productId = `e2e-product-${id}`;
 const slug = `e2e-shirt-${id}`;
 const name = `Áo kiểm thử ${id}`;
 const buyer = `buyer-${id}@example.test`;
+const recoveryBuyer = `recovery-${id}@example.test`;
 const admin = `admin-${id}@example.test`;
 const password = 'example-password-410';
 
@@ -24,6 +26,7 @@ async function createEmulatorUser(email: string) {
 
 test.beforeAll(async () => {
   const buyerId = await createEmulatorUser(buyer);
+  const recoveryBuyerId = await createEmulatorUser(recoveryBuyer);
   const adminId = await createEmulatorUser(admin);
   const fixture = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } });
   try {
@@ -33,9 +36,22 @@ test.beforeAll(async () => {
         setDoc(doc(db, 'category', categoryId), { name: 'Danh mục kiểm thử', slug: categoryId, thumbnail: '/favicon.ico' }),
         setDoc(doc(db, 'products', productId), {
           name, price: 120000, size: { M: { sold: 0, amount: 4 } }, idCategory: categoryId,
-          slug, img: [], date: '2026-12-14', feature: '1',
+          slug, img: [], date: '2026-12-14', feature: '1', searchGrams: buildSearchGrams(name),
+        }),
+        setDoc(doc(db, 'products', `e2e-decoy-${id}`), {
+          name: 'Áo kiểm hàng', price: 110000, size: { M: { sold: 0, amount: 4 } }, idCategory: categoryId,
+          slug: `e2e-decoy-${id}`, img: [], date: '2026-12-14', searchGrams: buildSearchGrams('Áo kiểm hàng'),
+        }),
+        ...Array.from({ length: 10 }, (_, index) => {
+          const sample = `Áo mẫu ${index + 1} kiểm thử ${id}`;
+          const sampleId = `e2e-search-${id}-${index + 1}`;
+          return setDoc(doc(db, 'products', sampleId), {
+            name: sample, price: 140000 + index, size: { M: { sold: 0, amount: 4 } }, idCategory: categoryId,
+            slug: sampleId, img: [], date: '2026-12-14', searchGrams: buildSearchGrams(sample),
+          });
         }),
         setDoc(doc(db, 'users', buyerId), { uid: buyerId }),
+        setDoc(doc(db, 'users', recoveryBuyerId), { uid: recoveryBuyerId }),
         setDoc(doc(db, 'users', adminId), { uid: adminId, role: 1 }),
       ]);
     });
@@ -51,9 +67,19 @@ test('shows products and handles unknown product links', async ({ page }) => {
   await expect(page.getByText('Không tìm thấy sản phẩm.')).toBeVisible();
 });
 
-test('customer signs in, checks out and can read the saved order', async ({ page }) => {
+test('keyword search matches partial names without accents and paginates exact matches', async ({ page }) => {
+  await page.goto(`/shop/${categoryId}?q=iem%20thu`);
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Áo kiểm hàng', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Trang sau' }).click();
+  await expect(page.getByRole('heading', { name: `Áo mẫu 10 kiểm thử ${id}`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Trang trước' }).click();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+});
+
+async function prepareCheckout(page: import('@playwright/test').Page, email: string) {
   await page.goto('/sign-in');
-  await page.getByLabel('Email', { exact: true }).fill(buyer);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL('/');
@@ -65,11 +91,45 @@ test('customer signs in, checks out and can read the saved order', async ({ page
   await page.getByLabel('Số điện thoại').fill('0900000000');
   await page.getByLabel('Địa chỉ').fill('Đường kiểm thử');
   await page.getByLabel('Thành phố').fill('Hồ Chí Minh');
+}
+
+test('customer reviews a changed price before the order is placed', async ({ page }) => {
+  await prepareCheckout(page, buyer);
+  const fixture = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } });
+  try {
+    await fixture.withSecurityRulesDisabled(context =>
+      updateDoc(doc(context.firestore(), 'products', productId), { price: 130000 }),
+    );
+  } finally {
+    await fixture.cleanup();
+  }
   await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();
+  await expect(page.getByText(/Giá hoặc phí giao hàng đã thay đổi/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cảm ơn bạn đã đặt hàng' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Xác nhận giá mới và đặt hàng' }).click();
   await expect(page.getByRole('heading', { name: 'Cảm ơn bạn đã đặt hàng' })).toBeVisible();
   await page.goto('/account/order');
   await page.getByRole('button', { name: 'Xem chi tiết' }).click();
   await expect(page.getByRole('dialog').getByText(name, { exact: false })).toBeVisible();
+});
+
+test('a lost checkout response is recovered even after editing the address', async ({ page }) => {
+  await prepareCheckout(page, recoveryBuyer);
+  const checkoutUrl = '**/demo-streetwest/us-central1/checkout';
+  await page.route(checkoutUrl, async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const saved = await route.fetch();
+    expect(saved.ok()).toBeTruthy();
+    await route.abort('failed');
+  });
+  await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();
+  const recovery = page.getByRole('button', { name: 'Kiểm tra đơn hàng trước' });
+  await expect(recovery).toBeVisible();
+  await page.getByLabel('Địa chỉ').fill('Đường vừa sửa');
+  await recovery.click();
+  await expect(page.getByRole('heading', { name: 'Cảm ơn bạn đã đặt hàng' })).toBeVisible();
+  await page.goto('/account/order');
+  await expect(page.getByRole('button', { name: 'Xem chi tiết' })).toHaveCount(1);
 });
 
 test('signed-out visitors are redirected and admins can edit products', async ({ page }) => {

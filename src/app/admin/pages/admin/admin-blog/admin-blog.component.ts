@@ -9,15 +9,15 @@ import { Dialog } from 'primeng/dialog';
 import { FileUpload } from 'primeng/fileupload';
 import { Table } from 'primeng/table';
 import { BlogService } from 'src/app/core/services/blog.service';
-import { ProductService } from 'src/app/core/services/product.services';
+import { ProductService } from 'src/app/core/services/product.service';
 import { Blog } from 'src/app/interface/blog';
-import { SidebarAdminComponent } from '../../../../components/sidebar-admin/sidebar-admin.component';
-import { HeaderAdminComponent } from '../../../../components/header-admin/header-admin.component';
+import { AdminSidebarComponent } from '../../../../components/admin-sidebar/admin-sidebar.component';
+import { AdminHeaderComponent } from '../../../../components/admin-header/admin-header.component';
 import { RichTextEditorComponent } from './rich-text-editor.component';
 
 @Component({
   selector: 'app-admin-blog',
-  imports: [DatePipe, ReactiveFormsModule, ConfirmDialog, Dialog, FileUpload, Table, SidebarAdminComponent, HeaderAdminComponent, RichTextEditorComponent],
+  imports: [DatePipe, ReactiveFormsModule, ConfirmDialog, Dialog, FileUpload, Table, AdminSidebarComponent, AdminHeaderComponent, RichTextEditorComponent],
   templateUrl: './admin-blog.component.html',
   styleUrl: './admin-blog.component.scss',
 })

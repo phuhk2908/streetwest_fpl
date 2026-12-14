@@ -1,14 +1,30 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { isDocumentId, placeOrder } from './checkout.mjs';
+import { defineBoolean } from 'firebase-functions/params';
+import { isDocumentId, placeOrder, resolveCheckout } from './checkout.mjs';
 
 initializeApp();
 const db = getFirestore();
 
-export const checkout = onCall(async ({ auth, data }) => {
-  if (!auth) throw new HttpsError('unauthenticated', 'Sign in before placing an order.');
-  return placeOrder(db, auth.uid, data);
+const enforceAppCheck = defineBoolean('CHECKOUT_ENFORCE_APP_CHECK', { default: false });
+
+function checkoutUser({ auth, app }) {
+  if (!auth) throw new HttpsError('unauthenticated', 'Sign in to use checkout.');
+  // The callable SDK populates request.app only after it verifies the token.
+  // Read the parameter here so CLI discovery does not evaluate it at deploy time.
+  if (enforceAppCheck.value() && !app) {
+    throw new HttpsError('permission-denied', 'This checkout requires a verified app.');
+  }
+  return auth.uid;
+}
+
+export const checkout = onCall(async (request) => {
+  return placeOrder(db, checkoutUser(request), request.data);
+});
+
+export const recoverCheckout = onCall(async (request) => {
+  return resolveCheckout(db, checkoutUser(request), request.data?.requestId);
 });
 
 // Authorize against the order header so legacy detail documents without an owner still work.

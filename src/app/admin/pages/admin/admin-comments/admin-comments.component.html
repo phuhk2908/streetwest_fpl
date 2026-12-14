@@ -1,6 +1,6 @@
-<app-sidebar-admin />
+<app-admin-sidebar />
 <section class="dashboard container">
-  <app-header-admin />
+  <app-admin-header />
   <h1 class="h4 my-3">Bình luận</h1>
   <p-table #table [value]="comments()" [paginator]="true" [rows]="10" dataKey="id" [globalFilterFields]="['name', 'content']">
     <ng-template #caption>

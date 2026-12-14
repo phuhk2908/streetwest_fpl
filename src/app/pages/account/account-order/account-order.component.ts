@@ -4,7 +4,7 @@ import { Dialog } from 'primeng/dialog';
 import { AuthService } from 'src/app/core/services/auth/auth.service';
 import { OrderService } from 'src/app/core/services/order.service';
 import { Order, OrderDetails } from 'src/app/interface/order';
-import { VndPipe } from '../../../core/pipe/format.pipe';
+import { VndPipe } from '../../../core/pipe/vnd.pipe';
 
 @Component({
   selector: 'app-account-order',

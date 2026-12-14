@@ -1,13 +1,13 @@
 import { Component, OnInit } from '@angular/core';
 import { AuthService } from 'src/app/core/services/auth/auth.service';
-import { SidebarAdminComponent } from '../../../components/sidebar-admin/sidebar-admin.component';
-import { HeaderAdminComponent } from '../../../components/header-admin/header-admin.component';
+import { AdminSidebarComponent } from '../../../components/admin-sidebar/admin-sidebar.component';
+import { AdminHeaderComponent } from '../../../components/admin-header/admin-header.component';
 
 @Component({
   selector: 'app-admin',
   templateUrl: './admin.component.html',
   styleUrls: ['./admin.component.scss'],
-  imports: [SidebarAdminComponent, HeaderAdminComponent],
+  imports: [AdminSidebarComponent, AdminHeaderComponent],
 })
 export class AdminComponent implements OnInit {
   data: any;

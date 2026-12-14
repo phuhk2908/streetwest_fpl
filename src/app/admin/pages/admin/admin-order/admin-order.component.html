@@ -1,6 +1,6 @@
-<app-sidebar-admin />
+<app-admin-sidebar />
 <section class="dashboard container">
-  <app-header-admin />
+  <app-admin-header />
   <h1 class="h4 my-3">Đơn hàng</h1>
   <p-table #table [value]="orders()" [paginator]="true" [rows]="10" dataKey="id" [globalFilterFields]="['id', 'fullName', 'phone']">
     <ng-template #caption>

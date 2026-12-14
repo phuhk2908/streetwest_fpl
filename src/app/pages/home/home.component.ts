@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { ProductService } from 'src/app/core/services/product.services';
+import { ProductService } from 'src/app/core/services/product.service';
 import { ProductRailComponent } from './product-rail.component';
 import { Product } from 'src/app/interface/product';
 import { HomeCarouselComponent } from './home-carousel/home-carousel.component';

@@ -8,7 +8,7 @@ import { routes } from '../app.routes';
 import { AuthService } from '../core/services/auth/auth.service';
 import { CartService } from '../core/services/cart.service';
 import { OrderService } from '../core/services/order.service';
-import { ProductService } from '../core/services/product.services';
+import { ProductService } from '../core/services/product.service';
 import { Product } from '../interface/product';
 
 const product: Product = {

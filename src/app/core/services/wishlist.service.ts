@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { Product } from 'src/app/interface/product';
 
 @Injectable({ providedIn: 'root' })
-export class WishListService {
+export class WishlistService {
   private readonly state = signal<Product[]>(this.readSaved());
   readonly items = this.state.asReadonly();
 

@@ -9,17 +9,17 @@ import { Table } from 'primeng/table';
 import { catchError, of } from 'rxjs';
 import { OrderService } from 'src/app/core/services/order.service';
 import { Order, OrderDetails } from 'src/app/interface/order';
-import { HeaderAdminComponent } from '../../../../components/header-admin/header-admin.component';
-import { SidebarAdminComponent } from '../../../../components/sidebar-admin/sidebar-admin.component';
-import { VndPipe } from '../../../../core/pipe/format.pipe';
+import { AdminHeaderComponent } from '../../../../components/admin-header/admin-header.component';
+import { AdminSidebarComponent } from '../../../../components/admin-sidebar/admin-sidebar.component';
+import { VndPipe } from '../../../../core/pipe/vnd.pipe';
 
 @Component({
-  selector: 'app-adminorder',
-  templateUrl: './adminorder.component.html',
-  styleUrl: './adminorder.component.scss',
-  imports: [HeaderAdminComponent, SidebarAdminComponent, VndPipe, FormsModule, Select, Table, ConfirmDialog, Drawer],
+  selector: 'app-admin-order',
+  templateUrl: './admin-order.component.html',
+  styleUrl: './admin-order.component.scss',
+  imports: [AdminHeaderComponent, AdminSidebarComponent, VndPipe, FormsModule, Select, Table, ConfirmDialog, Drawer],
 })
-export class AdminorderComponent {
+export class AdminOrderComponent {
   private readonly ordersApi = inject(OrderService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);

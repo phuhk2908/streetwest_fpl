@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { ProductService } from '../../../core/services/product.services';
+import { ProductService } from '../../../core/services/product.service';
 
 @Component({
   selector: 'app-home-category',

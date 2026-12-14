@@ -7,7 +7,17 @@
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
-          "style": "scss"
+          "style": "scss",
+          "type": "component"
+        },
+        "@schematics/angular:service": {
+          "type": "service"
+        },
+        "@schematics/angular:guard": {
+          "typeSeparator": "."
+        },
+        "@schematics/angular:pipe": {
+          "typeSeparator": "."
         }
       },
       "root": "",
@@ -19,7 +29,8 @@
           "options": {
             "define": {
               "PRIMEUI_LICENSE_KEY": "undefined",
-              "FIREBASE_EMULATORS": "false"
+              "FIREBASE_EMULATORS": "false",
+              "FIREBASE_APP_CHECK_SITE_KEY": "undefined"
             },
             "outputPath": {
               "base": "dist/street-west",

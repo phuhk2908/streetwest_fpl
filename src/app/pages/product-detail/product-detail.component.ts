@@ -7,10 +7,10 @@ import { MessageService } from 'primeng/api';
 import { catchError, from, map, of, switchMap, tap } from 'rxjs';
 import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
 import { NewsletterComponent } from '../../components/newsletter/newsletter.component';
-import { VndPipe } from '../../core/pipe/format.pipe';
+import { VndPipe } from '../../core/pipe/vnd.pipe';
 import { CartService } from '../../core/services/cart.service';
-import { ProductService } from '../../core/services/product.services';
-import { WishListService } from '../../core/services/wishlist.service';
+import { ProductService } from '../../core/services/product.service';
+import { WishlistService } from '../../core/services/wishlist.service';
 import { Product } from '../../interface/product';
 
 @Component({
@@ -23,7 +23,7 @@ export class ProductDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly products = inject(ProductService);
   private readonly cart = inject(CartService);
-  private readonly wishlist = inject(WishListService);
+  private readonly wishlist = inject(WishlistService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
   readonly product = signal<Product | null>(null);

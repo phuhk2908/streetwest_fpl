@@ -7,22 +7,22 @@ import { Dialog } from 'primeng/dialog';
 import { FileUpload } from 'primeng/fileupload';
 import { Table } from 'primeng/table';
 import { catchError, of } from 'rxjs';
-import { ProductService } from 'src/app/core/services/product.services';
+import { ProductService } from 'src/app/core/services/product.service';
 import { Category, Product } from 'src/app/interface/product';
-import { HeaderAdminComponent } from '../../../../components/header-admin/header-admin.component';
-import { SidebarAdminComponent } from '../../../../components/sidebar-admin/sidebar-admin.component';
-import { VndPipe } from '../../../../core/pipe/format.pipe';
+import { AdminHeaderComponent } from '../../../../components/admin-header/admin-header.component';
+import { AdminSidebarComponent } from '../../../../components/admin-sidebar/admin-sidebar.component';
+import { VndPipe } from '../../../../core/pipe/vnd.pipe';
 
 const integer = [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)];
 const sizes = ['M', 'L', 'XL'] as const;
 
 @Component({
-  selector: 'app-adminproduct',
-  templateUrl: './adminproduct.component.html',
-  styleUrl: './adminproduct.component.scss',
-  imports: [HeaderAdminComponent, SidebarAdminComponent, VndPipe, Table, Dialog, ConfirmDialog, FileUpload, ReactiveFormsModule],
+  selector: 'app-admin-product',
+  templateUrl: './admin-product.component.html',
+  styleUrl: './admin-product.component.scss',
+  imports: [AdminHeaderComponent, AdminSidebarComponent, VndPipe, Table, Dialog, ConfirmDialog, FileUpload, ReactiveFormsModule],
 })
-export class AdminproductComponent {
+export class AdminProductComponent {
   private readonly builder = inject(FormBuilder).nonNullable;
   private readonly service = inject(ProductService);
   private readonly messages = inject(MessageService);

@@ -6,14 +6,14 @@ import { ConfirmDialog } from 'primeng/confirmdialog';
 import { Table } from 'primeng/table';
 import { catchError, of } from 'rxjs';
 import { BlogService } from 'src/app/core/services/blog.service';
-import { HeaderAdminComponent } from '../../../../components/header-admin/header-admin.component';
-import { SidebarAdminComponent } from '../../../../components/sidebar-admin/sidebar-admin.component';
+import { AdminHeaderComponent } from '../../../../components/admin-header/admin-header.component';
+import { AdminSidebarComponent } from '../../../../components/admin-sidebar/admin-sidebar.component';
 
 @Component({
   selector: 'app-admin-comments',
   templateUrl: './admin-comments.component.html',
   styleUrl: './admin-comments.component.scss',
-  imports: [HeaderAdminComponent, SidebarAdminComponent, Table, ConfirmDialog],
+  imports: [AdminHeaderComponent, AdminSidebarComponent, Table, ConfirmDialog],
 })
 export class AdminCommentsComponent {
   private readonly service = inject(BlogService);

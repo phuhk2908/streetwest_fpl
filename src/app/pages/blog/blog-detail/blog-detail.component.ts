@@ -13,12 +13,12 @@ import { CommentI } from '../../../interface/comment';
 type CommentPage = Awaited<ReturnType<BlogService['getComments']>>;
 
 @Component({
-  selector: 'app-blogdetails',
+  selector: 'app-blog-detail',
   imports: [DatePipe, ReactiveFormsModule, RouterLink, NewsletterComponent],
-  templateUrl: './blogdetails.component.html',
-  styleUrl: './blogdetails.component.scss',
+  templateUrl: './blog-detail.component.html',
+  styleUrl: './blog-detail.component.scss',
 })
-export class BlogdetailsComponent implements OnInit {
+export class BlogDetailComponent implements OnInit {
   private readonly service = inject(BlogService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);

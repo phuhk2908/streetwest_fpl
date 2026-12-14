@@ -3,6 +3,7 @@ import { registerLocaleData } from '@angular/common';
 import localeVi from '@angular/common/locales/vi';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { initializeApp, provideFirebaseApp } from '@angular/fire/app';
+import { ReCaptchaEnterpriseProvider, initializeAppCheck } from 'firebase/app-check';
 import { connectAuthEmulator, getAuth, provideAuth } from '@angular/fire/auth';
 import { connectFirestoreEmulator, getFirestore, provideFirestore } from '@angular/fire/firestore';
 import { connectFunctionsEmulator, getFunctions, provideFunctions } from '@angular/fire/functions';
@@ -17,6 +18,7 @@ import { routes } from './app.routes';
 
 declare const PRIMEUI_LICENSE_KEY: string | undefined;
 declare const FIREBASE_EMULATORS: boolean;
+declare const FIREBASE_APP_CHECK_SITE_KEY: string | undefined;
 
 registerLocaleData(localeVi);
 const theme = definePreset(Lara, {
@@ -37,10 +39,19 @@ export const appConfig: ApplicationConfig = {
   providers: [
     { provide: LOCALE_ID, useValue: 'vi' },
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
-    provideFirebaseApp(() => initializeApp(FIREBASE_EMULATORS ? {
-      projectId: 'demo-streetwest', apiKey: 'demo-api-key',
-      authDomain: 'demo-streetwest.firebaseapp.com', storageBucket: 'demo-streetwest.appspot.com',
-    } : environment.firebase)),
+    provideFirebaseApp(() => {
+      const app = initializeApp(FIREBASE_EMULATORS ? {
+        projectId: 'demo-streetwest', apiKey: 'demo-api-key',
+        authDomain: 'demo-streetwest.firebaseapp.com', storageBucket: 'demo-streetwest.appspot.com',
+      } : environment.firebase);
+      if (!FIREBASE_EMULATORS && FIREBASE_APP_CHECK_SITE_KEY) {
+        initializeAppCheck(app, {
+          provider: new ReCaptchaEnterpriseProvider(FIREBASE_APP_CHECK_SITE_KEY),
+          isTokenAutoRefreshEnabled: true,
+        });
+      }
+      return app;
+    }),
     provideAuth(() => {
       const auth = getAuth();
       if (FIREBASE_EMULATORS) connectAuthEmulator(auth, 'http://127.0.0.1:9099');

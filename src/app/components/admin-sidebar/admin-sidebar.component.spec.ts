@@ -1,15 +1,15 @@
 import { configureComponentTestBed } from 'src/app/testing/component-test-bed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { AdminaccountComponent } from './adminaccount.component';
+import { AdminSidebarComponent } from './admin-sidebar.component';
 
-describe('AdminaccountComponent', () => {
-  let component: AdminaccountComponent;
-  let fixture: ComponentFixture<AdminaccountComponent>;
+describe('AdminSidebarComponent', () => {
+  let component: AdminSidebarComponent;
+  let fixture: ComponentFixture<AdminSidebarComponent>;
 
   beforeEach(() => {
     configureComponentTestBed();
-    fixture = TestBed.createComponent(AdminaccountComponent);
+    fixture = TestBed.createComponent(AdminSidebarComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

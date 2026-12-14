@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { BlogService } from 'src/app/core/services/blog.service';
-import { ProductService } from 'src/app/core/services/product.services';
+import { ProductService } from 'src/app/core/services/product.service';
 import { configureComponentTestBed } from 'src/app/testing/component-test-bed';
 import { AdminBlogComponent } from './admin-blog.component';
 

@@ -25,7 +25,7 @@ test('concurrent buyers cannot buy the same last unit and retries return the sav
       connectFunctionsEmulator(functions, '127.0.0.1', 5001);
       const checkout = httpsCallable(functions, 'checkout');
       const request = {
-        requestId: randomUUID(), items: [{ productId, size: 'M', quantity: 1 }], total: 1,
+        requestId: randomUUID(), items: [{ productId, size: 'M', quantity: 1, expectedUnitPrice: 120000 }], expectedTotal: 135000,
         billing: { fullName: 'Customer', phone: '0900000000', address: 'Example Street', city: 'Example City' },
       };
       return () => checkout(request);
