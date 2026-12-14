@@ -1,158 +1,38 @@
-<app-sidebar-admin></app-sidebar-admin>
-<section class="dashboard container mx-2 order-admin">
-    <app-header-admin></app-header-admin>
-
-    <div class="background border shadow p-3 rounded content mt-5 row overflow-hidden">
-        <h5 class="text-uppercase mt-3">Danh sách đơn hàng</h5>
-        <hr>
-        <div>
-            <p-table #tablePd dataKey="id" editMode="row" [value]="orders" [paginator]="true" [rows]="5"
-                [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '50rem' }"
-                [globalFilterFields]="['fullName', 'phone','address']">
-                <ng-template #caption>
-                    <div class="row  my-2 justify-content-between">
-                        <div class="col-lg-2">
-                            <p-button type="button" label="Xóa bộ lọc" icon="pi pi-filter-slash" [outlined]="true" (onClick)="clear(tablePd)"></p-button>
-                        </div>
-                        <div class="col-lg-8 ">
-                            <span class="p-input-icon-left ml-auto col-lg-10">
-                                <i class="pi pi-search"></i>
-                                <input pInputText type="text" class="w-100"
-                                    (input)="tablePd.filterGlobal($any($event.target).value, 'contains')"
-                                    placeholder="Search keyword" />
-                            </span>
-                        </div>
-                    </div>
-                </ng-template>
-                <ng-template #header>
-                    <tr>
-                        <th style="width: 10%" scope="col" pSortableColumn="id">Chi tiết</th>
-                        <th style="width: 15%" scope="col" pSortableColumn="fullName">Họ và tên</th>
-                        <th style="width: 20%" scope="col" pSortableColumn="phone"> Số điện thoại<p-sort-icon
-                                field="phone"></p-sort-icon>
-                        </th>
-                        <th style="width: 25%" scope="col" pSortableColumn="address">Địa chỉ <p-sort-icon
-                                field="address"></p-sort-icon>
-                        </th>
-                        <th style="width: 15%" scope="col" pSortableColumn="status">Trạng thái <p-sort-icon
-                                field="status"></p-sort-icon>
-                        </th>
-                        <th style="width: 15%;" scope="col">Thao tác</th>
-                    </tr>
-                </ng-template>
-                <ng-template #body let-item let-editing="editing" let-ri="rowIndex">
-                    <tr [pEditableRow]="item">
-                        <td>
-                            <div class="text-secondary pointer-cus " (click)="showDetail(item)">Chi tiết</div>
-                        </td>
-                        <td>{{item.fullName}}</td>
-                        <td>{{item.phone}}</td>
-                        <td>{{item.address + ' '+ item.city}}</td>
-                        <td><p-cell-editor>
-                                <ng-template #input>
-                                    <p-select [options]="statuses" optionLabel="label" optionValue="value" appendTo="body" [(ngModel)]="item.status"
-                                        [style]="{'width':'100%'}"></p-select>
-                                </ng-template>
-                                <ng-template #output>
-                                    <ng-container
-                                        *ngTemplateOutlet="status;context:{status: item.status}"></ng-container>
-                                </ng-template>
-                            </p-cell-editor>
-                        </td>
-
-                        <!-- <td><ng-container *ngTemplateOutlet="status;context:{status: item.status}"></ng-container></td> -->
-                        <td>
-                            <div class="flex align-items-center justify-content-center gap-2">
-                                <button *ngIf="!editing" pButton pRipple type="button" pInitEditableRow
-                                    aria-label="Chỉnh sửa" (click)="onRowEditInit(item,ri)"
-                                    class="p-button-rounded p-button-text"><span pButtonIcon class="pi pi-pencil" aria-hidden="true"></span></button>
-                                <button *ngIf="!editing" pButton pRipple type="button" aria-label="Xóa"
-                                    (click)="handleDel(item.id)"
-                                    class="p-button-rounded p-button-text p-button-danger"><span pButtonIcon class="pi pi-trash" aria-hidden="true"></span></button>
-                                <button *ngIf="editing" pButton pRipple type="button" pSaveEditableRow
-                                    aria-label="Lưu" (click)="onRowEditSave(item)"
-                                    class="p-button-rounded p-button-text p-button-success mr-2"><span pButtonIcon class="pi pi-check" aria-hidden="true"></span></button>
-                                <button *ngIf="editing" pButton pRipple type="button" pCancelEditableRow
-                                    aria-label="Hủy" (click)="onRowEditCancel(item, ri)"
-                                    class="p-button-rounded p-button-text p-button-danger"><span pButtonIcon class="pi pi-times" aria-hidden="true"></span></button>
-                            </div>
-                        </td>
-                    </tr>
-                </ng-template>
-                <ng-template #paginatorleft>
-                </ng-template>
-                <ng-template #paginatorright>
-
-                </ng-template>
-            </p-table>
-        </div>
-    </div>
+<app-sidebar-admin />
+<section class="dashboard container">
+  <app-header-admin />
+  <h1 class="h4 my-3">Đơn hàng</h1>
+  <p-table #table [value]="orders()" [paginator]="true" [rows]="10" dataKey="id" [globalFilterFields]="['id', 'fullName', 'phone']">
+    <ng-template #caption>
+      <input class="form-control" aria-label="Tìm đơn hàng" placeholder="Tìm đơn hàng" (input)="table.filterGlobal($any($event.target).value, 'contains')" />
+    </ng-template>
+    <ng-template #header><tr><th scope="col">Khách hàng</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></ng-template>
+    <ng-template #body let-order>
+      <tr>
+        <td>{{ order.fullName }}</td><td>{{ order.total | vnd }}</td>
+        <td><p-select [ngModel]="order.status" (ngModelChange)="updateStatus(order, $event)" [options]="statuses" optionLabel="label"
+          optionValue="value" [disabled]="busy()" appendTo="body" ariaLabel="Trạng thái đơn hàng" /></td>
+        <td class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-dark btn-sm" (click)="show(order)">Chi tiết</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="remove(order.id)">Xóa</button>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
 </section>
-<ng-template #status let-status="status">
-    <p-tag value="Đơn hàng mới" [rounded]="true" severity="danger" *ngIf="+status === 0"></p-tag>
-    <p-tag value="Đang giao hàng" [rounded]="true" severity="warn" *ngIf="+status === 1"></p-tag>
-    <p-tag value="Xác nhận" [rounded]="true" severity="info" *ngIf="+status === 2"></p-tag>
-    <p-tag value="Hoàn tât" severity="success" [rounded]="true" *ngIf="+status === 3"></p-tag>
-</ng-template>
-
-<p-confirmdialog acceptLabel="Có" rejectLabel="Không" [style]="{width: '50vw'}">
-    <ng-template #header>
-        <h3>Đơn hàng</h3>
-    </ng-template>
-</p-confirmdialog>
-
-<p-drawer [(visible)]="sidebar" (onHide)="onHide()" position="right" [style]="{width: '50vw'}" [blockScroll]="true">
-    <ng-template #header>
-        <h3>Đơn hàng và thông tin người dùng</h3>
-    </ng-template>
-    <table class="table" style="height: 100px;">
-        <thead>
-            <h4 class="w-100">Giỏ hàng</h4>
-        </thead>
-        <thead>
-            <tr>
-                <th scope="col">Ảnh</th>
-                <th scope="col">Tên sản phẩm</th>
-                <th scope="col">Số lượng</th>
-                <th scope="col">Giá</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr class="" *ngFor="let item of ordersDetail?.cart">
-                <td class="w-25 align-middle"> <img width="70" [src]="item.img[0]"> </td>
-                <td class="w-25 align-middle"> {{item.name}}</td>
-                <td class="w-25 align-middle">{{item.quantity}}</td>
-                <td class="w-25 align-middle">{{ item.price |vnd}}</td>
-            </tr>
-        </tbody>
-    </table>
-    <h3>Khách hàng</h3>
-    <div class="row">
-        <div class="col-12 d-flex justify-content-between p-2">
-            <div class="col-6">Tên người dùng : {{ ordersDetail?.fullName }}</div>
-            <div class="col-6"> Số điện thoại: {{ordersDetail?.phone}}</div>
-        </div>
-        <div class="col-12 p-2 d-flex justify-content-between">
-            <div class="col-6">Địa chỉ : {{ordersDetail?.address + ' '+ ordersDetail?.city}}</div>
-            <div class="col-6">Thành tiền : {{ ordersDetail?.total |vnd}}</div>
-        </div>
-    </div>
-</p-drawer>
-<p-drawer [(visible)]="sidebarEdit" (onHide)="onHide()" position="right" [style]="{width: '50vw'}"
-    [blockScroll]="true">
-    <ng-template #header>
-        <h3>Chỉnh sửa đơn hàng</h3>
-    </ng-template>
-
-    <h3>Khách hàng</h3>
-    <div class="row">
-        <div class="col-12 d-flex justify-content-between p-2">
-            <div class="col-6">Tên người dùng : {{ ordersDetail?.fullName }}</div>
-            <div class="col-6"> Số điện thoại: {{ordersDetail?.phone}}</div>
-        </div>
-        <div class="col-12 p-2 d-flex justify-content-between">
-            <div class="col-6">Địa chỉ : {{ordersDetail?.address + ' '+ ordersDetail?.city}}</div>
-            <div class="col-6">Thành tiền : {{ ordersDetail?.total |vnd}}</div>
-        </div>
-    </div>
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" />
+<p-drawer position="right" header="Chi tiết đơn hàng" [visible]="!!selected()" (onHide)="selected.set(null)" [style]="{ width: 'min(34rem, 100vw)' }">
+  @if (selected(); as order) {
+    <p>{{ order.fullName }} · {{ order.phone }}</p>
+    <p>{{ order.address }}, {{ order.city }}</p>
+    @if (detail(); as details) {
+      <ul>
+        @for (item of details.cart; track $index) {
+          <li>{{ item.name }} – {{ item.sizeSelected }} × {{ item.quantity }} · {{ item.price | vnd }}</li>
+        }
+      </ul>
+      <p>Tổng tiền: {{ details.total | vnd }}</p>
+    } @else if (failed()) { <p role="alert">Không thể tải chi tiết.</p> }
+    @else { <p role="status">Đang tải chi tiết…</p> }
+  }
 </p-drawer>

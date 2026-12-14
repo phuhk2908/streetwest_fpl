@@ -1,111 +1,70 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
-import { AngularFireStorage } from '@angular/fire/compat/storage';
-import { FormBuilder } from '@angular/forms';
-import { ConfirmationService, MessageService, SelectItem } from 'primeng/api';
+import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { Drawer } from 'primeng/drawer';
+import { Select } from 'primeng/select';
 import { Table } from 'primeng/table';
-import { Subscription } from 'rxjs';
-import { AuthService } from 'src/app/core/services/auth/auth.service';
+import { catchError, of } from 'rxjs';
 import { OrderService } from 'src/app/core/services/order.service';
-import { ProductService } from 'src/app/core/services/product.services';
+import { Order, OrderDetails } from 'src/app/interface/order';
+import { HeaderAdminComponent } from '../../../../components/header-admin/header-admin.component';
+import { SidebarAdminComponent } from '../../../../components/sidebar-admin/sidebar-admin.component';
+import { VndPipe } from '../../../../core/pipe/format.pipe';
 
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-adminorder',
   templateUrl: './adminorder.component.html',
-  styleUrls: ['./adminorder.component.scss']
+  styleUrl: './adminorder.component.scss',
+  imports: [HeaderAdminComponent, SidebarAdminComponent, VndPipe, FormsModule, Select, Table, ConfirmDialog, Drawer],
 })
-export class AdminorderComponent implements OnInit, OnDestroy {
-  orders: any[] = [];
-  ordersDetail: any;
-  sidebar: boolean = false;
-  sidebarEdit: boolean = false;
-  statuses = [
-    { label: 'Đơn hàng mới', value: 0 },
-    { label: 'Đang giao hàng', value: 1 },
-    { label: 'Xác nhận', value: 2 },
-    { label: 'Hoàn tât', value: 3 }
+export class AdminorderComponent {
+  private readonly ordersApi = inject(OrderService);
+  private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
+  readonly selected = signal<Order | null>(null);
+  readonly detail = signal<OrderDetails | null>(null);
+  readonly failed = signal(false);
+  readonly busy = signal(false);
+  private request = 0;
+  readonly orders = toSignal(this.ordersApi.getOrders().pipe(catchError(() => {
+    this.messages.add({ severity: 'error', detail: 'Không thể tải đơn hàng.' });
+    return of<Order[]>([]);
+  })), { initialValue: [] as Order[] });
+  readonly statuses = [
+    { label: 'Đơn hàng mới', value: 0 }, { label: 'Đang giao hàng', value: 1 },
+    { label: 'Xác nhận', value: 2 }, { label: 'Hoàn tất', value: 3 },
   ];
-  user: any;
 
-  clonedProducts: { [s: string]: any } = {};
-  constructor(private pd: ProductService, private messageService: MessageService,
-    private _fb: FormBuilder, private storage: AngularFireStorage,
-    private confirmationService: ConfirmationService,
-    private od: OrderService, private AuthService: AuthService) { }
-
-  private subscription: Subscription = new Subscription();
-  ngOnInit() {
-    this.getData();
-  }
-
-  onRowEditInit(order: any, ri: string) {
-    this.clonedProducts[order?.id as string] = { ...order };
-  }
-
-  onRowEditSave(order: any) {
-    console.log('onRowEditSave', order);
-    this.od.updateDoc(order).then(() => {
-      this.messageService.add({ severity: 'success', detail: 'Cập nhật thành công' });
-      this.getData();
-    }).catch((err) => {
-      console.log(err);
-    });
-  }
-
-  onRowEditCancel(order: any, index: number) {
-    this.orders[index] = this.clonedProducts[order?.id as string];
-    delete this.clonedProducts[order.id as string];
-  }
-
-  getData() {
-    this.od.getOrders().subscribe(res => {
-      this.orders = res;
-    });
-  }
-  showDetail(order: any) {
-    this.sidebar = true;
-    this.od.getIdDetailOrder(order.idOrder).subscribe(res => {
-      this.ordersDetail = { ...order, ...res };
-
-      this.AuthService.getRole(order.userID).then(user => {
-        this.user = user;
-      })
-    })
-  }
-  handelEdit(order: any) {
-    this.sidebarEdit = true;
-    this.od.getIdDetailOrder(order.idOrder).subscribe(res => {
-      this.ordersDetail = { ...order, ...res };
-      this.AuthService.getRole(order.userID).then(user => {
-        this.user = user;
-      })
-    })
-  }
-
-  onHide() {
-    this.ordersDetail = []
-  }
-  clear(table: Table) {
-    table.clear();
-  }
-
-  handleDel(id: string) {
-    this.confirmationService.confirm({
-      message: `Xác nhận xóa đơn hàng ?`,
-      icon: 'pi pi-exclamation-triangle',
-      accept: () => {
-        this.od.delOrder(id).then(() => {
-          this.messageService.add({ severity: 'info', summary: 'Thông báo', detail: 'Xóa thành công' });
-          this.getData();
-        })
-      }
-    });
-  }
-  ngOnDestroy() {
-    if (this.subscription) {
-      console.log('unsubscribe');
-      this.subscription.unsubscribe();
+  async show(order: Order) {
+    const request = ++this.request;
+    this.selected.set(order);
+    this.detail.set(null);
+    this.failed.set(false);
+    try {
+      const detail = await this.ordersApi.getDetails(order.id);
+      if (request === this.request) this.detail.set(detail);
+    } catch {
+      if (request === this.request) this.failed.set(true);
     }
+  }
+
+  async updateStatus(order: Order, status: number) {
+    if (this.busy() || order.status === status) return;
+    this.busy.set(true);
+    try { await this.ordersApi.updateStatus(order.id, status); }
+    catch { this.messages.add({ severity: 'error', detail: 'Không thể đổi trạng thái đơn hàng.' }); }
+    finally { this.busy.set(false); }
+  }
+
+  remove(id: string) {
+    this.confirmation.confirm({
+      message: 'Xóa đơn hàng này?',
+      accept: async () => {
+        try { await this.ordersApi.delOrder(id); }
+        catch { this.messages.add({ severity: 'error', detail: 'Không thể xóa đơn hàng.' }); }
+      },
+    });
   }
 }

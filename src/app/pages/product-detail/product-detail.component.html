@@ -1,153 +1,35 @@
-<app-breadcrumb></app-breadcrumb>
-<div class="container mb-120">
-  <div class="row align-items-center">
-    <div class="col-lg-4 col-sm-12">
-      <div id="carouselExampleIndicators" class="carousel slide" data-bs-ride="true">
-        <div class="carousel-inner">
-          <div class="carousel-item" [ngClass]="{ active: i === 0 }" *ngFor="let img of product.img; let i = index">
-            <img src="{{ img }}" class="d-block w-100" alt="..." />
-          </div>
-        </div>
-        <button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleIndicators"
-          data-bs-slide="prev">
-          <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-          <span class="visually-hidden">Previous</span>
-        </button>
-        <button class="carousel-control-next" type="button" data-bs-target="#carouselExampleIndicators"
-          data-bs-slide="next">
-          <span class="carousel-control-next-icon" aria-hidden="true"></span>
-          <span class="visually-hidden">Next</span>
-        </button>
+<app-breadcrumb />
+<section class="container mb-120">
+  @if (loading()) { <p role="status">Đang tải sản phẩm…</p> }
+  @else if (product(); as item) {
+    <div class="row">
+      <div class="col-md-6">
+        @for (photo of item.img; track $index) {
+          <img class="img-fluid mb-3" [src]="photo" [alt]="item.name" [loading]="$first ? 'eager' : 'lazy'" />
+        }
       </div>
-    </div>
-    <div class="col-lg-8 col-sm-12">
-      <div class="px-lg-3 mt-lg-0 mt-4">
-        <h3 class="fw-bolder fs-3">{{ product.name }}</h3>
-        <div class="my-">
-          <span class="fs-5">{{ product.price | vnd }}</span>
-        </div>
-        <div class="d-flex my-3">
-          <div class="rating text-danger d-flex pe-3">
-            <i class="bi bi-star-fill d-flex align-items-center"></i>
-            <i class="bi bi-star-fill d-flex align-items-center"></i>
-            <i class="bi bi-star-fill d-flex align-items-center"></i>
-            <i class="bi bi-star-fill d-flex align-items-center"></i>
-            <i class="bi bi-star-half d-flex align-items-center"></i>
-          </div>
-          <span class="reviewsCount">3 Đánh giá</span>
-        </div>
-        <!-- <p class="text-muted my-3 lh-lg">
-          Lorem ipsum dolor sit, amet consectetur adipisicing elit. Nam
-          architecto, non corporis tempora provident praesentium. Architecto,
-          obcaecati dolore soluta repudiandae itaque fuga aliquid dolor deleniti
-          necessitatibus assumenda laboriosam voluptatum totam.
-        </p> -->
-        <form action="" (ngSubmit)="addToCart(product)" [formGroup]="frm1">
-          <ul class="list-unstyled my-3">
-            <li class="lh-lg">Mã sản phẩm: {{ product.id }}</li>
-            <li class="lh-lg d-flex">
-              <span class="pe-3"> Size:</span>
-              <div class="form-check d-flex align-items-center justify-content-center px-3"
-                *ngFor="let size of product.size | keyvalue; let i = index">
-                <input class="form-check-input" type="radio" name="flexRadioDefault" id="flexRadioDefault{{ i }}"
-                  formControlName="flexRadioDefault" value="{{ size.key }}" />
-                <label class="form-check-label px-2" for="flexRadioDefault{{ i }}">
-                  {{ size.key }}
-                </label>
-              </div>
-              <em *ngIf="frm1.controls['flexRadioDefault'].errors" class="text-danger">
-                Bạn phải chọn size !
-              </em>
-            </li>
-            <li class="lh-lg">
-              Tồn kho:
-              <span class="text-muted">{{ availableQuantity }} cái</span>
-            </li>
-            <li class="lh-lg">Loại: <span class="text-muted">Hoodie</span></li>
-            <li class="text-muted lh-lg">Vận chuyển & hoàn trả</li>
-          </ul>
-
-          <div class="d-flex align-items-center products-add-to-cart">
-            <div class="input-couter position-relative text-center me-3">
-              <span (click)="minus($event)"
-                class="minus position-absolute start-0 border-end h-100 d-flex align-items-center justify-content-center"><i
-                  class="bi bi-dash fs-4"></i></span>
-              <input class="text-center w-100" formControlName="quantity" type="text" />
-              <span (click)="plus($event)"
-                class="plus position-absolute top-0 end-0 border-start h-100 d-flex align-items-center justify-content-center"><i
-                  class="bi bi-plus fs-4"></i></span>
-            </div>
-            <button [disabled]="!frm1.valid" type="submit"
-              class="btn btn-dark rounded-0 d-flex justify-content-center align-items-center fw-bolder fs-6">
-              <i class="bi bi-bag-fill d-flex align-items-center justify-content-center pe-2"></i>Thêm vào giỏ hàng
-            </button>
-          </div>
+      <div class="col-md-6">
+        <h1 class="h2">{{ item.name }}</h1>
+        <p>{{ item.price | vnd }}</p>
+        <p>Mã sản phẩm: {{ item.id }}</p>
+        <form [formGroup]="form" (ngSubmit)="addToCart(item)">
+          <label for="size" class="form-label">Kích cỡ</label>
+          <select id="size" class="form-select mb-3" formControlName="size" (change)="form.controls.quantity.setValue(1)">
+            <option value="" disabled>Chọn kích cỡ</option>
+            @for (size of item.size | keyvalue; track size.key) {
+              <option [value]="size.key" [disabled]="size.value.amount < 1">{{ size.key }}{{ size.value.amount < 1 ? ' – Hết hàng' : '' }}</option>
+            }
+          </select>
+          <label for="quantity" class="form-label">Số lượng</label>
+          <input id="quantity" type="number" class="form-control mb-3" formControlName="quantity" min="1" [max]="available(item)" />
+          <button type="submit" class="btn btn-dark me-2" [disabled]="form.invalid || form.controls.quantity.value > available(item)">Thêm vào giỏ hàng</button>
+          <button type="button" class="btn btn-outline-dark" (click)="handleWishList(item)">Yêu thích</button>
         </form>
-        <div class="d-inline-block my-3 border-bottom border-dark border-2 fs-6">
-          <a class="d-flex align-items-center text-decoration-none text-dark fw-semibold pointer-cus"
-            (click)="handleWishList(product)"><i class="d-flex align-items-center pe-1 bi bi-plus "></i>Thêm danh sách
-            yêu thích</a>
-        </div>
-        <div class="social fs-6">
-          <ul class="list-unstyled d-flex align-items-center m-0">
-            <li class="me-2">Mạng xã hội:</li>
-            <li class="me-1">
-              <a href="https://www.facebook.com/streetwestclothing" class="text-decoration-none"><i
-                  class="bi bi-facebook text-primary rounded-circle d-flex align-items-center fs-2"></i></a>
-            </li>
-            <li class="me-1">
-              <a href="https://www.instagram.com/streetwestclothing/?hl=vi&fbclid=IwAR34UNjBpJRXuuiz1PZ4kBqTaKdEDDIe_xa0jyevgdNS_7-AbpjPxuKIoHE"
-                class="text-decoration-none"><i
-                  class="bi bi-instagram text-white rounded-circle d-flex align-items-center fs-1"></i></a>
-            </li>
-          </ul>
-        </div>
       </div>
     </div>
-  </div>
-  <!-- <div class="tab">
-    <nav class="mb-lg-4 mb-3">
-      <div class="nav nav-tabs" id="nav-tab" role="tablist">
-        <button class="nav-link lh-lg active" id="nav-description-tab" data-bs-toggle="tab"
-          data-bs-target="#nav-description" type="button" role="tab" aria-controls="nav-description"
-          aria-selected="true">
-          Description
-        </button>
-        <button class="nav-link lh-lg" id="nav-information-tab" data-bs-toggle="tab" data-bs-target="#nav-information"
-          type="button" role="tab" aria-controls="nav-information" aria-selected="false">
-          Information
-        </button>
-        <button class="nav-link lh-lg" id="nav-review-tab" data-bs-toggle="tab" data-bs-target="#nav-review"
-          type="button" role="tab" aria-controls="nav-review" aria-selected="false">
-          Review<span>(4)</span>
-        </button>
-      </div>
-    </nav>
-    <div class="tab-content" id="nav-tabContent">
-      <div class="tab-pane fade show active text-muted" id="nav-description" role="tabpanel"
-        aria-labelledby="nav-description-tab" tabindex="0">
-        Lorem ipsum dolor sit amet, consectetur adipisicing elit. Laudantium
-        accusamus sint optio, voluptate totam unde mollitia iure eius distinctio
-        enim architecto quis illo consequuntur reiciendis, vitae error soluta
-        voluptas aliquid.
-      </div>
-      <div class="tab-pane fade text-muted" id="nav-information" role="tabpanel" aria-labelledby="nav-information-tab"
-        tabindex="0">
-        Lorem ipsum dolor sit amet consectetur adipisicing elit. Ex nulla
-        excepturi iusto cumque! Perferendis tenetur magnam eos fugit, esse nihil
-        molestiae fuga totam ipsa quas tempora molestias. Doloribus, similique
-        magni.
-      </div>
-      <div class="tab-pane fade text-muted" id="nav-review" role="tabpanel" aria-labelledby="nav-review-tab"
-        tabindex="0">
-        Lorem ipsum dolor sit amet consectetur adipisicing elit. Ex nulla
-        excepturi iusto cumque! Perferendis tenetur magnam eos fugit, esse nihil
-        molestiae fuga totam ipsa quas tempora molestias. Doloribus, similique
-        magni.
-      </div>
-    </div>
-  </div> -->
-</div>
-<p-toast [baseZIndex]="10000" life="1000"></p-toast>
-<app-home-featured-product class="mb-120"></app-home-featured-product>
-<app-newsletter></app-newsletter>
+  } @else {
+    <p role="status">{{ failed() ? 'Không thể tải sản phẩm.' : 'Không tìm thấy sản phẩm.' }}</p>
+    <a routerLink="/shop">Quay lại cửa hàng</a>
+  }
+</section>
+<app-newsletter />

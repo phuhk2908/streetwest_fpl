@@ -17,3 +17,10 @@ export interface Product {
   sizeSelected?: string;
   feature?: string;
 }
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  thumbnail: string;
+}

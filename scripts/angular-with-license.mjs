@@ -13,4 +13,8 @@ if (license) {
   cliArgs.push('--define', `PRIMEUI_LICENSE_KEY=${JSON.stringify(license)}`);
 }
 
+if (process.env.FIREBASE_EMULATORS === 'true') {
+  cliArgs.push('--define', 'FIREBASE_EMULATORS=true');
+}
+
 process.exitCode = await runAngular({ cliArgs });

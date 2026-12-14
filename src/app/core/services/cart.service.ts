@@ -1,90 +1,104 @@
-import { Injectable } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
+import { Functions } from '@angular/fire/functions';
+import { httpsCallable } from 'firebase/functions';
+import { BillingDetails, Receipt } from 'src/app/interface/order';
 import { Product } from 'src/app/interface/product';
-import { BehaviorSubject } from 'rxjs';
-import {
-  Firestore,
-  collection,
-  doc,
-  FieldPath,
-  increment,
-  writeBatch,
-} from '@angular/fire/firestore';
-import moment from 'moment';
-import { AuthService } from './auth/auth.service';
-@Injectable({
-  providedIn: 'root',
-})
+
+export type CartLine = Product & { sizeSelected: string; quantity: number };
+const sameLine = (a: CartLine, b: CartLine) => a.id === b.id && a.sizeSelected === b.sizeSelected;
+
+@Injectable({ providedIn: 'root' })
 export class CartService {
-  cartList: Product[] = [];
-  productList = new BehaviorSubject<Product[]>([]);
-  constructor(private firestore: Firestore, private authService: AuthService) {}
-  getCart() {
-    return this.productList.asObservable();
-  }
-  setCart() {
-    this.productList.next(this.cartList);
-  }
-  addToCart(product: Product) {
-    const isProduct = this.cartList.findIndex(
-      (el) => el.id === product.id && el.sizeSelected === product.sizeSelected
-    );
-    if (isProduct == -1) {
-      this.cartList.push({ ...product });
-    } else {
-      this.cartList[isProduct].quantity! += product.quantity!;
-    }
-    this.productList.next(this.cartList);
-    this.getTotalCart();
-  }
-  getTotalCart() {
-    const cost = this.cartList.reduce((acc, cur) => {
-      return acc + cur.price * cur.quantity!;
-    }, 0);
-    return cost > 300000 ? cost : cost + 15000;
-  }
-  removeProduct(product: Product) {
-    const index = this.cartList.findIndex((el) => el.id === product.id);
-    this.cartList.splice(index, 1);
-    this.productList.next(this.cartList);
-  }
-  removeAllProduct() {
-    this.cartList = [];
-    this.productList.next(this.cartList);
-  }
-  async createOrder(data: object, cart: Product[]) {
-    const user = await this.authService.getCurrentUser();
-    if (!user) {
-      throw new Error('Sign in before placing an order.');
-    }
-    if (!cart.length) {
-      throw new Error('The cart is empty.');
-    }
+  private readonly lines = signal<CartLine[]>(this.readCart());
+  readonly items = this.lines.asReadonly();
+  readonly totals = computed(() => {
+    const subtotal = this.items().reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const shipping = subtotal && subtotal <= 300000 ? 15000 : 0;
+    return { subtotal, shipping, total: subtotal + shipping };
+  });
+  private pending = this.readPending();
 
-    const order = doc(collection(this.firestore, 'order'));
-    const detail = doc(collection(this.firestore, 'orderDetail'));
-    const batch = writeBatch(this.firestore);
-    batch.set(detail, { cart });
-    batch.set(order, {
-      ...data,
-      date: moment().unix(),
-      status: 0,
-      idOrder: detail.id,
-      userID: user.uid,
+  constructor(private functions: Functions) {}
+
+  addToCart(item: CartLine) {
+    const maximum = item.size[item.sizeSelected]?.amount ?? 0;
+    const current = this.lines().find(line => sameLine(line, item));
+    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || (current?.quantity ?? 0) + item.quantity > maximum) {
+      return false;
+    }
+    const lines = this.items();
+    this.saveCart(current
+      ? lines.map(line => sameLine(line, item) ? { ...line, quantity: line.quantity + item.quantity } : line)
+      : [...lines, { ...item }]);
+    return true;
+  }
+
+  setQuantity(item: CartLine, quantity: number) {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (item.size[item.sizeSelected]?.amount ?? 0)) return;
+    this.saveCart(this.items().map(line => sameLine(line, item) ? { ...line, quantity } : line));
+  }
+
+  removeProduct(item: CartLine) {
+    this.saveCart(this.items().filter(line => !sameLine(line, item)));
+  }
+
+  async createOrder(billing: BillingDetails) {
+    const submitted = this.lines();
+    const items = submitted.map(({ id, sizeSelected, quantity }) => ({ productId: id, size: sizeSelected, quantity }));
+    if (items.length === 0) throw new Error('The cart is empty.');
+    const normalized = {
+      fullName: billing.fullName.trim(), phone: billing.phone.trim(),
+      address: billing.address.trim(), city: billing.city.trim(),
+    };
+    const payload = new TextEncoder().encode(JSON.stringify({ billing: normalized, items }));
+    const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', payload)),
+      byte => byte.toString(16).padStart(2, '0')).join('');
+    if (this.pending?.fingerprint !== fingerprint) {
+      this.pending = { fingerprint, requestId: crypto.randomUUID() };
+      this.persist('streetwest-checkout', this.pending);
+    }
+    const pending = this.pending;
+    const { data } = await httpsCallable<unknown, Receipt>(this.functions, 'checkout')({
+      billing: normalized, items, requestId: pending.requestId,
     });
-
-    for (const { id, quantity, sizeSelected } of cart) {
-      if (quantity == null || !Number.isSafeInteger(quantity) || quantity < 1 || !sizeSelected) {
-        throw new Error('A cart item has an invalid size or quantity.');
-      }
-      batch.update(
-        doc(this.firestore, 'products', id),
-        new FieldPath('size', sizeSelected, 'amount'),
-        increment(-quantity),
-        new FieldPath('size', sizeSelected, 'sold'),
-        increment(quantity)
-      );
+    if (this.pending === pending) {
+      this.pending = undefined;
+      this.persist('streetwest-checkout', null);
     }
-    await batch.commit();
-    return detail.id;
+    this.saveCart(this.items().flatMap(line => {
+      const ordered = submitted.find(item => sameLine(item, line));
+      if (!ordered) return [line];
+      return line.quantity > ordered.quantity ? [{ ...line, quantity: line.quantity - ordered.quantity }] : [];
+    }));
+    return data;
+  }
+
+  private readCart(): CartLine[] {
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem('streetwest-cart') ?? '[]');
+      return Array.isArray(saved) ? saved.filter(item => item && typeof item.id === 'string' &&
+        typeof item.sizeSelected === 'string' && item.size?.[item.sizeSelected] &&
+        Number.isSafeInteger(item.quantity) && item.quantity > 0 && Number.isFinite(item.price)) : [];
+    } catch { return []; }
+  }
+
+  private readPending(): { fingerprint: string; requestId: string } | undefined {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('streetwest-checkout') ?? 'null');
+      return saved && /^[a-f0-9]{64}$/.test(saved.fingerprint) && /^[a-f0-9-]{36}$/.test(saved.requestId)
+        ? { fingerprint: saved.fingerprint, requestId: saved.requestId } : undefined;
+    } catch { return undefined; }
+  }
+
+  private saveCart(items: CartLine[]) {
+    this.lines.set(items);
+    this.persist('streetwest-cart', items);
+  }
+
+  private persist(key: string, value: unknown) {
+    try {
+      if (value === null) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify(value));
+    } catch { /* Checkout still works in memory when storage is blocked. */ }
   }
 }

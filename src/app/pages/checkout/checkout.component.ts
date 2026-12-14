@@ -1,72 +1,43 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Component, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { CartService } from 'src/app/core/services/cart.service';
-import { firstValueFrom } from 'rxjs';
-import { Product } from 'src/app/interface/product';
+import { Receipt } from 'src/app/interface/order';
+import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
+import { VndPipe } from '../../core/pipe/format.pipe';
 
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-checkout',
   templateUrl: './checkout.component.html',
-  styleUrls: ['./checkout.component.scss'],
+  styleUrl: './checkout.component.scss',
+  imports: [BreadcrumbComponent, ReactiveFormsModule, RouterLink, VndPipe],
 })
-export class CheckoutComponent implements OnInit {
-  formCheckout!: FormGroup;
-  total: number = 0;
-  idOrder: string = '';
-  isSubmit: boolean = false;
-  isSubmitting = false;
-  cartDetail: Product[] = [];
-  constructor(
-    private _fb: FormBuilder,
-    private cartService: CartService,
-    private messageService: MessageService
-  ) {
-    window.scrollTo(0, 0);
-  }
-
-  ngOnInit() {
-    this.formCheckout = this._fb.group({
-      fullName: ['', Validators.required],
-      phone: ['', [Validators.required]],
-      address: ['', Validators.required],
-      city: ['', Validators.required],
-      total: 0,
-    });
-    this.fetchCart();
-  }
-
-  fetchCart() {
-    this.total = this.cartService.getTotalCart();
-    this.formCheckout.patchValue({
-      total: this.total,
-    });
-  }
-
-  get f() {
-    return this.formCheckout.controls;
-  }
+export class CheckoutComponent {
+  private readonly formBuilder = inject(FormBuilder);
+  readonly cart = inject(CartService);
+  private readonly messages = inject(MessageService);
+  readonly receipt = signal<Receipt | null>(null);
+  readonly busy = signal(false);
+  readonly formCheckout = this.formBuilder.nonNullable.group({
+    fullName: ['', [Validators.required, Validators.maxLength(120)]],
+    phone: ['', [Validators.required, Validators.maxLength(32)]],
+    address: ['', [Validators.required, Validators.maxLength(300)]],
+    city: ['', [Validators.required, Validators.maxLength(120)]],
+  });
 
   async order() {
-    if (this.isSubmitting || this.isSubmit || this.formCheckout.invalid) {
-      return;
-    }
-    this.isSubmitting = true;
+    if (this.busy() || this.receipt() || this.formCheckout.invalid || !this.cart.items().length) return;
+    this.busy.set(true);
     try {
-      const cart = await firstValueFrom(this.cartService.getCart());
-      this.idOrder = await this.cartService.createOrder(this.formCheckout.value, cart);
-      this.cartDetail = cart;
-      this.isSubmit = true;
-      this.cartService.removeAllProduct();
-    } catch {
-      this.messageService.add({
-        severity: 'error',
-        detail: 'Không thể đặt hàng. Vui lòng thử lại.',
-      });
+      this.receipt.set(await this.cart.createOrder(this.formCheckout.getRawValue()));
+    } catch (error) {
+      const outOfStock = (error as { code?: string }).code === 'functions/failed-precondition';
+      this.messages.add({ severity: 'error', detail: outOfStock
+        ? 'Sản phẩm đã hết hàng hoặc số lượng không còn đủ.'
+        : 'Không thể xác nhận đơn hàng. Vui lòng thử lại.' });
     } finally {
-      this.isSubmitting = false;
+      this.busy.set(false);
     }
   }
 }

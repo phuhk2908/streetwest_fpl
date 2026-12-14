@@ -1,148 +1,98 @@
-import { ChangeDetectionStrategy, Component, OnInit, SecurityContext } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, SecurityContext, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer } from '@angular/platform-browser';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { take } from 'rxjs';
+import { Timestamp } from '@angular/fire/firestore';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { DialogService } from 'primeng/dynamicdialog';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { Dialog } from 'primeng/dialog';
+import { FileUpload } from 'primeng/fileupload';
+import { Table } from 'primeng/table';
+import { BlogService } from 'src/app/core/services/blog.service';
 import { ProductService } from 'src/app/core/services/product.services';
 import { Blog } from 'src/app/interface/blog';
-import { Timestamp } from '@angular/fire/firestore';
-import { BlogService } from 'src/app/core/services/blog.service';
+import { SidebarAdminComponent } from '../../../../components/sidebar-admin/sidebar-admin.component';
+import { HeaderAdminComponent } from '../../../../components/header-admin/header-admin.component';
+import { RichTextEditorComponent } from './rich-text-editor.component';
+
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-admin-blog',
+  imports: [DatePipe, ReactiveFormsModule, ConfirmDialog, Dialog, FileUpload, Table, SidebarAdminComponent, HeaderAdminComponent, RichTextEditorComponent],
   templateUrl: './admin-blog.component.html',
-  styleUrls: ['./admin-blog.component.scss'],
-  providers: [DialogService, MessageService]
+  styleUrl: './admin-blog.component.scss',
 })
 export class AdminBlogComponent implements OnInit {
-  formAddBlog!: FormGroup;
-  formEditBlog!: FormGroup;
-  blog: Blog[] = [];
-  sidebarVisibleAdd: boolean = false;
-  sidebarVisibleEdit: boolean = false;
-  content: string = '';
-  date!: Timestamp;
-  title: string = '';
-  isLoading: boolean = false;
-  isShow: boolean = false;
-  constructor(
-    private _fb: FormBuilder,
-    private sanitizer: DomSanitizer,
-    private confirmationService: ConfirmationService,
-    public messageService: MessageService,
-    private pd: ProductService,
-    private blogService: BlogService
-  ) { }
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly confirm = inject(ConfirmationService);
+  private readonly messages = inject(MessageService);
+  private readonly products = inject(ProductService);
+  private readonly service = inject(BlogService);
+  readonly posts = signal<Blog[]>([]);
+  readonly editing = signal<Blog | null>(null);
+  readonly visible = signal(false);
+  readonly busy = signal(false);
+  readonly failed = signal(false);
+  readonly form = this.formBuilder.nonNullable.group({
+    title: ['', [Validators.required, Validators.pattern(/\S/)]],
+    date: ['', Validators.required],
+    content: ['', Validators.required],
+    block: true,
+  });
 
-  ngOnInit(): void {
-    this.formAddBlog = this._fb.group({
-      title: ['', Validators.required],
-      date: ['', [Validators.required]],
-      content: ['', Validators.required],
-    });
-    this.formEditBlog = this._fb.group({
-      id: [''],
-      title: ['', Validators.required],
-      date: ['', [Validators.required]],
-      content: ['', Validators.required],
-      block: ['', Validators.required],
-      thumbnail: ['', Validators.required],
-    });
-    this.fetchData();
-  }
-  async fetchData() {
-    this.blog = await this.blogService.getAllBlog();
-  }
-  get f() { return this.formAddBlog.controls; }
-  get fedit() { return this.formEditBlog.controls; }
+  ngOnInit() { void this.refresh(); }
 
-  async submitAddBlog(files: File[]) {
-    if (this.isLoading || this.formAddBlog.invalid) {
-      return;
-    }
-    if (files.length === 0) {
-      this.messageService.add({ severity: 'warn', summary: 'Warn', detail: 'Bạn chưa chọn ảnh !' });
+  async refresh() {
+    this.failed.set(false);
+    try { this.posts.set(await this.service.getAllBlog()); }
+    catch { this.failed.set(true); }
+  }
+
+  open(post: Blog | null = null) {
+    this.editing.set(post);
+    const date = post?.date?.toDate() ?? new Date();
+    const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    this.form.reset({ title: post?.title ?? '', date: localDate, content: this.sanitize(post?.content ?? ''), block: post?.block ?? true });
+    this.visible.set(true);
+  }
+
+  async save(images: File[]) {
+    if (this.busy() || this.form.invalid) return;
+    const editing = this.editing();
+    const { title, date, content, block } = this.form.getRawValue();
+    const cleanContent = this.sanitize(content);
+    const postedAt = new Date(`${date}T00:00:00`);
+    if (!cleanContent || Number.isNaN(postedAt.valueOf()) || (!editing && !images.length)) {
+      this.messages.add({ severity: 'warn', detail: 'Vui lòng nhập nội dung, ngày đăng và chọn ảnh đại diện.' });
       return;
     }
 
-    this.isLoading = true;
+    this.busy.set(true);
     try {
-      const { title, date, content } = this.formAddBlog.value;
-      const [thumbnail] = await this.pd.uploadImages(files);
-      await this.blogService.addBlog({
-        title,
-        date,
-        thumbnail,
-        content: this.sanitizeContent(content),
-        block: true,
+      await this.products.withUploadedImages(images, async ([thumbnail]) => {
+        const post = { title: title.trim(), date: Timestamp.fromDate(postedAt), content: cleanContent, block, thumbnail: thumbnail ?? editing?.thumbnail ?? '' };
+        if (editing?.id) await this.service.updateBlog(editing.id, post);
+        else await this.service.addBlog(post);
       });
-      this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Thêm blog thành công' });
-      this.sidebarVisibleAdd = false;
-      this.formAddBlog.reset();
-      await this.fetchData();
+      this.visible.set(false);
+      this.messages.add({ severity: 'success', detail: 'Đã lưu bài viết.' });
+      await this.refresh();
     } catch {
-      this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Xảy ra lỗi' });
+      this.messages.add({ severity: 'error', detail: 'Không thể lưu bài viết. Bản nháp vẫn được giữ.' });
     } finally {
-      this.isLoading = false;
+      this.busy.set(false);
     }
   }
 
-  confirmDel(id: string) {
-    this.confirmationService.confirm({
-      message: 'Bạn có muốn xóa blog không ?',
-      icon: 'pi pi-exclamation-triangle',
-      accept: () => {
-        this.blogService.deleteBlog(id).then(() => {
-          this.messageService.add({ severity: 'success', summary: 'Confirmed', detail: 'You have accepted' });
-          this.fetchData();
-        })
-      }
+  remove(id: string) {
+    this.confirm.confirm({
+      message: 'Xóa bài viết này?',
+      accept: async () => {
+        try { await this.service.deleteBlog(id); await this.refresh(); }
+        catch { this.messages.add({ severity: 'error', detail: 'Không thể xóa bài viết.' }); }
+      },
     });
   }
-  modalEdit(id: string) {
-    this.sidebarVisibleEdit = true;
-    this.blogService.getId(id).pipe(take(1)).subscribe(res => {
-      this.formEditBlog.patchValue({
-        id: id,
-        title: res.title,
-        date: res.date instanceof Timestamp ? res.date.toDate() : res.date,
-        content: this.sanitizeContent(res.content),
-        block: res.block,
-        thumbnail: res.thumbnail
-      });
-    });
-  }
-  async submitEditBlog(files: File[]) {
-    if (this.isLoading || this.formEditBlog.invalid) {
-      return;
-    }
 
-    this.isLoading = true;
-    try {
-      const { title, date, content, block, thumbnail, id } = this.formEditBlog.value;
-      const [newThumbnail = thumbnail] = await this.pd.uploadImages(files);
-      await this.blogService.updateBlog({
-        title,
-        date,
-        content: this.sanitizeContent(content),
-        block,
-        thumbnail: newThumbnail,
-        id,
-      });
-      this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Sửa blog thành công' });
-      this.sidebarVisibleEdit = false;
-      this.formEditBlog.reset();
-      await this.fetchData();
-    } catch {
-      this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Xảy ra lỗi' });
-    } finally {
-      this.isLoading = false;
-    }
-  }
-
-  private sanitizeContent(content: string): string {
-    return this.sanitizer.sanitize(SecurityContext.HTML, content) ?? '';
-  }
+  private sanitize(html: string) { return this.sanitizer.sanitize(SecurityContext.HTML, html) ?? ''; }
 }

@@ -1,37 +1,17 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import {OwlOptions} from "ngx-owl-carousel-o";
+import { Component, signal } from '@angular/core';
 
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-home-carousel',
   templateUrl: './home-carousel.component.html',
-  styleUrls: ['./home-carousel.component.scss']
 })
 export class HomeCarouselComponent {
-  customOptions: OwlOptions = {
-    loop: true,
-    mouseDrag: true,
-    touchDrag: true,
-    pullDrag: true,
-    dots: true,
-    navSpeed: 1000,
-    navText: ['<i class="fa-solid fa-chevron-left fa-2xl"></i>', '<i class="fa-solid fa-chevron-right fa-2xl"></i>'],
-    responsive: {
-      0: {
-        items: 1,
-      },
-      400: {
-        items: 1,
-      },
-      740: {
-        items: 1,
-      },
-      940: {
-        items: 1,
-      },
-    },
-    nav: true,
-    margin: 20
-  };
+  readonly active = signal(0);
+  readonly slides = [
+    'https://firebasestorage.googleapis.com/v0/b/streetwest-fdf41.appspot.com/o/Banner.png?alt=media&token=a8e9bca8-2b3d-4b3f-8d99-5a13ecf3bdda',
+    'https://firebasestorage.googleapis.com/v0/b/streetwest-fdf41.appspot.com/o/Banner2.png?alt=media&token=8e0b0a39-500d-448f-bd19-7db7bf9bd8cf',
+  ];
+
+  move(offset: number) {
+    this.active.update(index => (index + offset + this.slides.length) % this.slides.length);
+  }
 }

@@ -1,80 +1,114 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { AuthService } from 'src/app/core/services/auth/auth.service';
-import { BlogService } from 'src/app/core/services/blog.service';
-import { Blog } from 'src/app/interface/blog';
-import moment from 'moment';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
-import { CommentI } from 'src/app/interface/comment';
-import { Subscription } from 'rxjs';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, from, map, of, switchMap, tap } from 'rxjs';
+import { NewsletterComponent } from '../../../components/newsletter/newsletter.component';
+import { AuthService } from '../../../core/services/auth/auth.service';
+import { BlogService } from '../../../core/services/blog.service';
+import { Blog } from '../../../interface/blog';
+import { CommentI } from '../../../interface/comment';
+
+type CommentPage = Awaited<ReturnType<BlogService['getComments']>>;
+
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-blogdetails',
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, NewsletterComponent],
   templateUrl: './blogdetails.component.html',
-  styleUrls: ['./blogdetails.component.scss'],
+  styleUrl: './blogdetails.component.scss',
 })
 export class BlogdetailsComponent implements OnInit {
-  frmCmt!: FormGroup;
-  date: string = '';
-  blog: Blog = <Blog>{};
-  allComment: CommentI[] = [];
-  id: string = this.route.snapshot.params['id'];
-  page: number = 0;
-  totalRecords: number = 0;
-  rows: number = 5;
-  private subscription = new Subscription();
-  constructor(private blogService: BlogService, private route: ActivatedRoute, public authService: AuthService) {
-    window.scrollTo(0, 0);
-  }
+  private readonly service = inject(BlogService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly auth = inject(AuthService);
+  readonly post = signal<Blog | null>(null);
+  readonly comments = signal<CommentI[]>([]);
+  readonly loading = signal(true);
+  readonly failed = signal(false);
+  readonly loadingComments = signal(false);
+  readonly more = signal(false);
+  readonly commentError = signal('');
+  readonly posting = signal(false);
+  readonly form = inject(FormBuilder).nonNullable.group({
+    name: ['', Validators.maxLength(120)],
+    content: ['', [Validators.required, Validators.maxLength(2000), Validators.pattern(/\S/)]],
+  });
+  private cursor?: CommentPage['next'];
+  private commentRequest = 0;
+
   ngOnInit() {
-    this.fetchData();
-    this.initFrmCmt();
-  }
-  initFrmCmt() {
-    this.frmCmt = new FormGroup({
-      name: new FormControl(),
-      content: new FormControl('', Validators.required),
+    this.route.paramMap.pipe(
+      map(params => params.get('id') ?? ''),
+      tap(() => {
+        this.loading.set(true);
+        this.failed.set(false);
+        this.post.set(null);
+        this.resetComments();
+        this.form.reset();
+      }),
+      switchMap(id => from(this.service.getBlog(id)).pipe(catchError(() => {
+        this.failed.set(true);
+        return of(null);
+      }))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(post => {
+      this.post.set(post);
+      this.loading.set(false);
+      if (post) void this.loadComments();
     });
   }
-  async handlePostCmt() {
-    const user = await this.authService.getCurrentUser();
-    if (!user || this.frmCmt.invalid) {
-      return;
+
+  private resetComments() {
+    ++this.commentRequest;
+    this.cursor = undefined;
+    this.comments.set([]);
+    this.more.set(false);
+    this.loadingComments.set(false);
+    this.commentError.set('');
+  }
+
+  async loadComments() {
+    const id = this.post()?.id;
+    if (!id || this.loadingComments()) return;
+    const request = ++this.commentRequest;
+    this.loadingComments.set(true);
+    this.commentError.set('');
+    try {
+      const page = await this.service.getComments(id, 5, this.cursor);
+      if (request !== this.commentRequest) return;
+      this.comments.update(items => [...items, ...page.comments]);
+      this.cursor = page.next;
+      this.more.set(!!this.cursor);
+    } catch {
+      if (request === this.commentRequest) this.commentError.set('Không thể tải bình luận.');
+    } finally {
+      if (request === this.commentRequest) this.loadingComments.set(false);
     }
-    const data: CommentI = {
-      name: this.frmCmt.value.name || user.displayName || 'Khách hàng',
-      userID: user.uid,
-      blogID: this.id,
-      content: this.frmCmt.value.content as string,
-      date: moment().unix().toString(),
-      like: 0,
-      dislike: 0,
-      block: true
-    };
-    await this.blogService.postComment(data);
-    this.frmCmt.reset();
-    this.fetchData();
   }
-  async fetchData() {
-    this.blogService.getId(this.id).subscribe((res) => {
-      this.blog = res;
-      this.date = moment().format('DD/MM/YYYY');
-    });
-    (await this.blogService.getItems(this.id, this.page)).subscribe(res => {
-      if (res.length > 0) {
-        this.allComment = res[0];
-        this.totalRecords = Math.ceil(res[1]);
-        console.log(this.totalRecords);
-      }
-    })
-  }
-  onPageChange(event: any) {
-    this.page = event.first;
-    this.rows = event.rows;
-    this.fetchData()
-  }
-  ngOnDestroy() {
-    this.subscription.unsubscribe();
+
+  async postComment() {
+    const id = this.post()?.id;
+    if (!id || this.form.invalid || this.posting()) return;
+    this.posting.set(true);
+    try {
+      const user = await this.auth.getCurrentUser();
+      if (!user || this.post()?.id !== id) return;
+      const value = this.form.getRawValue();
+      await this.service.postComment({
+        name: (value.name.trim() || user.displayName || 'Khách hàng').slice(0, 120),
+        content: value.content.trim(), userID: user.uid, blogID: id,
+        date: String(Math.floor(Date.now() / 1000)), like: 0, dislike: 0, block: true,
+      });
+      if (this.post()?.id !== id) return;
+      this.form.reset();
+      this.resetComments();
+      await this.loadComments();
+    } catch {
+      if (this.post()?.id === id) this.commentError.set('Không thể đăng bình luận.');
+    } finally {
+      this.posting.set(false);
+    }
   }
 }

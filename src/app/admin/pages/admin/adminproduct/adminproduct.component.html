@@ -1,242 +1,51 @@
-<app-sidebar-admin></app-sidebar-admin>
-<section class="dashboard container mx-2 products-admin">
-  <app-header-admin></app-header-admin>
-  <div class="background border shadow p-3 rounded content mt-5 row">
-    <h5 class="text-uppercase mt-3">Danh sách đơn hàng</h5>
-    <hr />
-    <div>
-      <p-table #tablePd dataKey="id" [value]="products" [paginator]="true" [rows]="5" [showCurrentPageReport]="true"
-        [tableStyle]="{ 'min-width': '50rem' }" [globalFilterFields]="['name', 'price', 'idCategory']">
-        <ng-template #caption>
-          <div class="row my-2 justify-content-between">
-            <div class="col-lg-2">
-              <button type="button" class="btn btn-outline-secondary" (click)="showDialog()">Thêm mới</button>
-            </div>
-            <div class="col-lg-8 d-flex justify-content-end">
-              <span class="p-input-icon-left ml-auto col-lg-10">
-                <i class="pi pi-search"></i>
-                <input pInputText type="text" class="w-100" (input)="
-                    tablePd.filterGlobal($any($event.target).value, 'contains')
-                  " placeholder="Search keyword" />
-              </span>
-              <p-button type="button" ariaLabel="Xóa bộ lọc" icon="pi pi-filter-slash" [outlined]="true" (onClick)="clear(tablePd)"></p-button>
-            </div>
-          </div>
-        </ng-template>
-        <ng-template #header>
-          <tr>
-            <th style="width: 10%" scope="col">Ảnh</th>
-            <th style="width: 20%" scope="col" pSortableColumn="name">
-              Tên sản phẩm <p-sort-icon field="name"></p-sort-icon>
-            </th>
-            <th class="w-th" scope="col" pSortableColumn="idCategory">
-              Loại <p-sort-icon field="idCategory"></p-sort-icon>
-            </th>
-            <th class="w-th" scope="col" pSortableColumn="price">
-              Giá <p-sort-icon field="price"></p-sort-icon>
-            </th>
-            <th class="w-th">Số lượng</th>
-            <th class="w-th" scope="col">Thao tác</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-item>
-          <tr>
-            <td><img class="" [src]="item.img[0]" alt="" width="50" /></td>
-            <td>{{ item.name }}</td>
-            <td>{{ getCatByName(item.idCategory) }}</td>
-            <td>{{ item.price | vnd }}</td>
-            <td>{{ count(item.id) }}</td>
-            <td>
-              <button class="btn btn-outline-primary" (click)="showDiaLogUpdate(item.id)">
-                <i class="bi bi-pencil-square"></i></button>&nbsp;
-              <button class="btn btn-outline-danger" (click)="handleDel(item.id)">
-                <i class="bi bi-trash-fill"></i>
-              </button>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template #paginatorleft>
-          <p-button type="button" icon="pi pi-plus" [text]="true" (click)="showDialog()"></p-button>
-        </ng-template>
-        <ng-template #paginatorright> </ng-template>
-      </p-table>
-
-    </div>
+<app-sidebar-admin />
+<section class="dashboard container">
+  <app-header-admin />
+  <div class="d-flex justify-content-between align-items-center my-3">
+    <h1 class="h4">Sản phẩm</h1>
+    <button type="button" class="btn btn-primary" (click)="open()">Thêm mới</button>
   </div>
+  <p-table #table [value]="products()" [paginator]="true" [rows]="10" dataKey="id" [globalFilterFields]="['name', 'price']">
+    <ng-template #caption>
+      <input class="form-control" aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm" (input)="table.filterGlobal($any($event.target).value, 'contains')" />
+    </ng-template>
+    <ng-template #header><tr><th scope="col">Ảnh</th><th scope="col">Tên sản phẩm</th><th scope="col">Giá</th><th scope="col">Thao tác</th></tr></ng-template>
+    <ng-template #body let-item>
+      <tr>
+        <td>@if (item.img[0]) { <img [src]="item.img[0]" [alt]="item.name" width="64" /> }</td>
+        <td>{{ item.name }}</td><td>{{ item.price | vnd }}</td>
+        <td class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="open(item)">Sửa</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="remove(item.id)">Xóa</button>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
 </section>
-
-<div class="flex justify-content-center">
-  <p-dialog header="Thêm sản phẩm mới" [(visible)]="visible" (onHide)="newPhotos.clear()" [style]="{ width: '90vw', height: '100vh' }">
-    <form class="m-auto bg-white w-100 rounded row" [formGroup]="formAddProduct" (ngSubmit)="onSubmit(newPhotos.files)">
-      <div class="col-6">
-        <div class="mb-3">
-          Tên sản phẩm<input formControlName="name" class="form-control my-2" />
-        </div>
-
-        <div class="mb-3">
-          Tiền<input formControlName="price" class="form-control my-2" />
-        </div>
-        <div class="mb-3 d-flex">
-          <div class="col-6">
-            Ngày nhập<input class="form-control my-2" type="date" formControlName="date" />
-          </div>
-          <div class="col-6">
-            Nổi bật
-            <select class="form-control my-2" formControlName="feature">
-              <option value="0">Không</option>
-              <option value="1">Có</option>
-            </select>
-          </div>
-        </div>
-        <div class="mb-3">
-          <div class="mb-3">
-            Loại sản phẩm<select class="form-control" formControlName="idCategory">
-              <option value="{{ item.id }}" *ngFor="let item of cat">
-                {{ item.name }}
-              </option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-6">
-        <div class="" formGroupName="kt">
-          <label>Size</label>
-          <div class="d-flex gap-3 my-2">
-            <div class="input-group flex-nowrap">
-              <span class="input-group-text" id="addon-wrapping">M</span>
-              <input type="text" class="form-control" formControlName="M" placeholder="Số lượng" />
-            </div>
-            <div class="input-group flex-nowrap">
-              <span class="input-group-text px-3" id="addon-wrapping"> L </span>
-              <input type="text" class="form-control" formControlName="L" placeholder="Số lượng" />
-            </div>
-            <div class="input-group flex-nowrap">
-              <span class="input-group-text" id="addon-wrapping">XL</span>
-              <input type="text" class="form-control" formControlName="XL" placeholder="Số lượng" />
-            </div>
-          </div>
-        </div>
-        <div class="my-3">
-          Ảnh sản phẩm
-          <div class="">
-            <p-toast></p-toast>
-            <p-fileupload #newPhotos [customUpload]="true" [showUploadButton]="false"
-              [multiple]="true" accept="image/*" [maxFileSize]="1000000" [fileLimit]="2"></p-fileupload>
-          </div>
-        </div>
-      </div>
-
-      <div class="d-flex">
-        <button class="btn btn-success p-2 shadow" type="submit">
-          Thêm mới
-        </button>
-      </div>
-    </form>
-  </p-dialog>
-</div>
-<p-toast key="toast2"></p-toast>
-<p-toast></p-toast>
-<p-confirmdialog acceptLabel="Có" rejectLabel="Không" [style]="{ width: '50vw' }">
-  <ng-template #header>
-    <h3>Sản phẩm</h3>
-  </ng-template>
-</p-confirmdialog>
-<!-- handleUpdateProduct -->
-<div class="flex justify-content-center">
-  <p-dialog header="Cập nhật sản phẩm " [(visible)]="visibleSecond" (onHide)="updatedPhotos.clear()" [style]="{ width: '90vw', height: '100vh' }">
-    <form class="m-auto bg-white w-100 rounded row" [formGroup]="formUpdateProduct" (ngSubmit)="onUpdate(updatedPhotos.files)">
-      <div class="col-6">
-        <div class="mb-3">
-          Tên sản phẩm<input formControlName="nameUpdate" class="form-control my-2" />
-        </div>
-
-        <div class="mb-3">
-          Tiền<input formControlName="priceUpdate" class="form-control my-2" />
-        </div>
-        <div class="mb-3 d-flex">
-          <div class="col-6">
-            Ngày nhập<input class="form-control my-2" type="date" formControlName="dateUpdate" />
-          </div>
-          <div class="col-6">
-            Nổi bật
-            <select class="form-control my-2" formControlName="featureUpdate">
-              <option value="0" [selected]="
-                  formUpdateProduct.controls['featureUpdate'].value === '0'
-                ">
-                Không
-              </option>
-              <option value="1" [selected]="
-                  formUpdateProduct.controls['featureUpdate'].value === '1'
-                ">
-                Có
-              </option>
-            </select>
-          </div>
-        </div>
-        <div class="mb-3">
-          <div class="mb-3">
-            Loại sản phẩm<select class="form-control" formControlName="idCategoryUpdate">
-              <option value="{{ item.id }}" *ngFor="let item of cat" [selected]="
-                  formUpdateProduct.controls['idCategoryUpdate'].value ===
-                  item.id
-                ">
-                {{ item.name }}
-              </option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-6">
-        <div class="" formGroupName="ktUpdate">
-          <label>Size</label>
-          <div class="d-flex gap-3 my-2">
-            <div class="input-group flex-nowrap">
-              <span class="input-group-text" id="addon-wrapping">M</span>
-              <input type="text" class="form-control" formControlName="amountM" />
-              <input type="text" class="form-control" formControlName="soldM" />
-            </div>
-            <div class="input-group flex-nowrap">
-              <span class="input-group-text px-3" id="addon-wrapping"> L </span>
-              <input type="text" class="form-control" formControlName="amountL" />
-              <input type="text" class="form-control" formControlName="soldL" />
-            </div>
-            <div class="input-group flex-nowrap">
-              <span class="input-group-text" id="addon-wrapping">XL</span>
-              <input type="text" class="form-control" formControlName="amountXL" />
-              <input type="text" class="form-control" formControlName="soldXL" />
-            </div>
-          </div>
-        </div>
-        <div class="my-3">
-          Ảnh sản phẩm hiện tại
-          <div class="d-flex align-items-center justify-content-center">
-            <div *ngFor="
-                let srcImg of formUpdateProduct.controls['imgCurrent'].value
-              ">
-              <div class="img">
-                <!-- {{ srcImg | slice : 8 : 20 }} -->
-                <img [src]="srcImg" alt="" class="imgCurrent" />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="my-3">
-          Chọn ảnh mới
-          <div class="">
-            <p-toast></p-toast>
-            <p-fileupload #updatedPhotos [customUpload]="true" [showUploadButton]="false"
-              [multiple]="true" accept="image/*" [maxFileSize]="1000000" [fileLimit]="2"></p-fileupload>
-          </div>
-        </div>
-      </div>
-
-      <div class="d-flex">
-        <button class="btn btn-success p-2 shadow" type="submit">
-          Cập nhật
-        </button>
-      </div>
-    </form>
-  </p-dialog>
-</div>
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" />
+<p-dialog [header]="editing() ? 'Sửa sản phẩm' : 'Thêm sản phẩm'" [visible]="visible()" (visibleChange)="visible.set($event)" (onHide)="photos.clear()"
+  [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [style]="{ width: 'min(44rem, 95vw)' }">
+  <form [formGroup]="form" (ngSubmit)="save(photos.files)">
+    <label class="form-label">Tên sản phẩm<input class="form-control" formControlName="name" required /></label>
+    <label class="form-label">Giá<input class="form-control" type="number" min="0" formControlName="price" required /></label>
+    <label class="form-label">Ngày nhập<input class="form-control" type="date" formControlName="date" required /></label>
+    <label class="form-label d-block">Danh mục
+      <select class="form-select" formControlName="idCategory" required>
+        <option value="" disabled>Chọn danh mục</option>
+        @for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }
+      </select>
+    </label>
+    <label class="form-label d-block">Sản phẩm nổi bật
+      <select class="form-select" formControlName="feature"><option value="0">Không</option><option value="1">Có</option></select>
+    </label>
+    <fieldset class="row mb-3">
+      <legend class="h6">Tồn kho</legend>
+      @for (size of sizes; track size) {
+        <label class="col-4">{{ size }}<input type="number" min="0" class="form-control" [formControlName]="size" required /></label>
+      }
+    </fieldset>
+    <p-fileupload #photos [multiple]="true" [customUpload]="true" [showUploadButton]="false" [fileLimit]="2"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/avif" [maxFileSize]="1000000" />
+    <button class="btn btn-primary mt-3" type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Đang lưu…' : 'Lưu sản phẩm' }}</button>
+  </form>
+</p-dialog>

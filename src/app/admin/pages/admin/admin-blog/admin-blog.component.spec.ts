@@ -6,30 +6,21 @@ import { configureComponentTestBed } from 'src/app/testing/component-test-bed';
 import { AdminBlogComponent } from './admin-blog.component';
 
 describe('AdminBlogComponent', () => {
-  it('sanitizes editor HTML before saving a post', async () => {
+  it('preserves supported formatting and sanitizes stored blog HTML', async () => {
     configureComponentTestBed();
     const addBlog = vi.fn();
-    TestBed.overrideProvider(BlogService, {
-      useValue: { addBlog, getAllBlog: async () => [] },
-    });
+    TestBed.overrideProvider(BlogService, { useValue: { addBlog, getAllBlog: async () => [] } });
     TestBed.overrideProvider(ProductService, {
-      useValue: { uploadImages: async () => ['/thumbnail.png'] },
+      useValue: { withUploadedImages: async (_: File[], save: (urls: string[]) => Promise<void>) => save(['/thumbnail.png']) },
     });
-    const fixture = TestBed.createComponent(AdminBlogComponent);
-    const component = fixture.componentInstance;
-    fixture.detectChanges();
-    component.formAddBlog.setValue({
-      title: 'Sample post',
-      date: new Date(2026, 0, 1),
+    const component = TestBed.createComponent(AdminBlogComponent).componentInstance;
+    component.form.setValue({
+      title: 'Sample post', date: '2026-01-01', block: true,
       content: '<p><strong>Sample</strong></p><iframe src="/embedded"></iframe>',
     });
-
-    await component.submitAddBlog([new File(['image'], 'thumbnail.png', { type: 'image/png' })]);
-
-    expect(addBlog).toHaveBeenCalledOnce();
+    await component.save([new File(['image'], 'thumbnail.png', { type: 'image/png' })]);
     expect(addBlog).toHaveBeenCalledWith(expect.objectContaining({
-      content: '<p><strong>Sample</strong></p>',
-      thumbnail: '/thumbnail.png',
+      content: '<p><strong>Sample</strong></p>', thumbnail: '/thumbnail.png',
     }));
   });
 });

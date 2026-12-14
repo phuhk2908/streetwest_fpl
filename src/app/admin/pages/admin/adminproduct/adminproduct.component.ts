@@ -1,256 +1,102 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
-import {
-  ConfirmEventType,
-  ConfirmationService,
-  MessageService,
-} from 'primeng/api';
+import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { Dialog } from 'primeng/dialog';
+import { FileUpload } from 'primeng/fileupload';
 import { Table } from 'primeng/table';
+import { catchError, of } from 'rxjs';
 import { ProductService } from 'src/app/core/services/product.services';
-import { Product } from 'src/app/interface/product';
-import { ViewEncapsulation } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { AngularFireStorage } from '@angular/fire/compat/storage';
-import { finalize } from 'rxjs';
+import { Category, Product } from 'src/app/interface/product';
+import { HeaderAdminComponent } from '../../../../components/header-admin/header-admin.component';
+import { SidebarAdminComponent } from '../../../../components/sidebar-admin/sidebar-admin.component';
+import { VndPipe } from '../../../../core/pipe/format.pipe';
+
+const integer = [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)];
+const sizes = ['M', 'L', 'XL'] as const;
+
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-adminproduct',
   templateUrl: './adminproduct.component.html',
-  styleUrls: ['./adminproduct.component.scss'],
-  encapsulation: ViewEncapsulation.None,
+  styleUrl: './adminproduct.component.scss',
+  imports: [HeaderAdminComponent, SidebarAdminComponent, VndPipe, Table, Dialog, ConfirmDialog, FileUpload, ReactiveFormsModule],
 })
-export class AdminproductComponent implements OnInit {
-  formAddProduct!: FormGroup;
-  formUpdateProduct!: FormGroup;
-  products: Product[] = [];
-  cat: any[] = [];
-  tableData: any[] = [];
-  cols: any[] = [];
-  visible: boolean = false;
-  visibleSecond: boolean = false;
-  constructor(
-    private pd: ProductService,
-    private messageService: MessageService,
-    private _fb: FormBuilder,
-    private storage: AngularFireStorage,
-    private confirmationService: ConfirmationService
-  ) { }
-  ngOnInit(): void {
-    this.getData();
-    this.formAddProduct = this._fb.group({
-      name: ['', Validators.required],
-      price: ['', [Validators.required]],
-      date: ['', Validators.required],
-      feature: ['', Validators.required],
-      idCategory: ['', Validators.required],
-      kt: this._fb.group({
-        M: ['', [Validators.required]],
-        L: ['', [Validators.required]],
-        XL: ['', [Validators.required]],
-      }),
+export class AdminproductComponent {
+  private readonly builder = inject(FormBuilder).nonNullable;
+  private readonly service = inject(ProductService);
+  private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
+  readonly visible = signal(false);
+  readonly busy = signal(false);
+  readonly editing = signal<Product | null>(null);
+  readonly sizes = sizes;
+  readonly products = toSignal(this.service.getProduct().pipe(catchError(() => {
+    this.messages.add({ severity: 'error', detail: 'Không thể tải sản phẩm.' });
+    return of<Product[]>([]);
+  })), { initialValue: [] as Product[] });
+  readonly categories = toSignal(this.service.getAllCategory().pipe(catchError(() => {
+    this.messages.add({ severity: 'error', detail: 'Không thể tải danh mục.' });
+    return of<Category[]>([]);
+  })), { initialValue: [] as Category[] });
+  readonly form = this.builder.group({
+    name: ['', [Validators.required, Validators.pattern(/\S/)]],
+    price: [0, integer],
+    date: ['', Validators.required],
+    feature: ['0', Validators.required],
+    idCategory: ['', Validators.required],
+    M: [0, integer], L: [0, integer], XL: [0, integer],
+  });
+
+  open(product: Product | null = null) {
+    this.editing.set(product);
+    this.form.reset({
+      name: product?.name ?? '', price: product?.price ?? 0,
+      date: product?.date ?? new Date().toISOString().slice(0, 10),
+      feature: String(product?.feature ?? '0'), idCategory: product?.idCategory ?? '',
+      M: Number(product?.size['M']?.amount ?? 0),
+      L: Number(product?.size['L']?.amount ?? 0),
+      XL: Number(product?.size['XL']?.amount ?? 0),
     });
-    this.formUpdateProduct = this._fb.group({
-      id: [''],
-      nameUpdate: ['', Validators.required],
-      priceUpdate: ['', [Validators.required]],
-      dateUpdate: ['', Validators.required],
-      featureUpdate: ['', Validators.required],
-      idCategoryUpdate: ['', Validators.required],
-      imgCurrent: ['', Validators.required],
-      ktUpdate: this._fb.group({
-        amountM: [''],
-        soldM: [''],
-        amountL: [''],
-        soldL: [''],
-        amountXL: [''],
-        soldXL: [''],
-      }),
-    });
-    this.pd.getAllCategory().subscribe((res: any[]) => {
-      this.cat = res;
-    });
+    this.visible.set(true);
   }
 
-  getData() {
-    this.pd.getProduct().subscribe((data) => {
-      this.products = data;
-    });
-  }
-  handErr(result: string) { }
-
-  onSubmit(files: File[]) {
-    if (this.formAddProduct.invalid) {
-      this.messageService.add({
-        key: 'toast2',
-        severity: 'warn',
-        summary: 'Warning',
-        detail: 'Có lỗi xảy ra',
-      });
-      return false;
-    } else {
-      if (files.length === 0) {
-        this.messageService.add({
-          key: 'toast2',
-          severity: 'warn',
-          summary: 'Warning',
-          detail: 'Chưa chọn ảnh cho sản phẩm',
-        });
-        return false;
-      } else {
-        this.pd
-          .uploadImages(files)
-          .then((urls) => {
-            let img = urls;
-            const { name, kt, ...r } = this.formAddProduct.value;
-            const size = {
-              M: { sold: 0, amount: +kt['M'] },
-              L: { sold: 0, amount: +kt['L'] },
-              XL: { sold: 0, amount: +kt['XL'] },
-            };
-            let slug = this.pd.slugify(name);
-            const data = { ...r, name, slug, size, img };
-            this.pd.addProduct(data).then(() => {
-              this.messageService.add({
-                severity: 'success',
-                summary: 'Success',
-                detail: 'Thêm thành công',
-              });
-            });
-            this.visible = false;
-            this.formAddProduct = this._fb.group({
-              name: ['', Validators.required],
-              price: ['', [Validators.required]],
-              date: ['', Validators.required],
-              feature: ['', Validators.required],
-              idCategory: ['', Validators.required],
-              kt: this._fb.group({
-                M: ['', [Validators.required]],
-                L: ['', [Validators.required]],
-                XL: ['', [Validators.required]],
-              }),
-            });
-          })
-          .catch((error) => {
-            console.error(error);
-          });
-      }
+  async save(files: File[]) {
+    if (this.busy() || this.form.invalid) return;
+    const previous = this.editing();
+    if (!previous && !files.length) {
+      this.messages.add({ severity: 'warn', detail: 'Vui lòng chọn ảnh cho sản phẩm.' });
+      return;
     }
-    return true;
-  }
-  onUpdate(files: File[]) {
-    if (this.formUpdateProduct.invalid) {
-      this.messageService.add({
-        key: 'toast2',
-        severity: 'warn',
-        summary: 'Warning',
-        detail: 'Có lỗi xảy ra',
+    const { name, price, date, feature, idCategory, ...available } = this.form.getRawValue();
+    const size = { ...previous?.size };
+    for (const name of sizes) size[name] = { amount: Number(available[name]), sold: Number(size[name]?.sold ?? 0) };
+    this.busy.set(true);
+    try {
+      await this.service.withUploadedImages(files, async urls => {
+        const data = { name: name.trim(), price: Number(price), date, feature, idCategory, img: [...(previous?.img ?? []), ...urls], size };
+        if (previous) await this.service.updateProductByID({ id: previous.id, ...data }, previous.size);
+        else await this.service.addProduct(data);
       });
-      return false;
-    } else {
-      this.pd
-        .uploadImages(files)
-        .then((urls) => {
-          const {
-            id,
-            nameUpdate,
-            dateUpdate,
-            featureUpdate,
-            idCategoryUpdate,
-            imgCurrent,
-            priceUpdate,
-            ktUpdate,
-            ...others
-          } = this.formUpdateProduct.value;
-          const size = {
-            M: { sold: +ktUpdate['soldM'], amount: +ktUpdate['amountM'] },
-            L: { sold: +ktUpdate['soldL'], amount: +ktUpdate['amountL'] },
-            XL: { sold: +ktUpdate['soldXL'], amount: +ktUpdate['amountXL'] },
-          };
-          const data: Product = {
-            id: id,
-            date: dateUpdate,
-            feature: featureUpdate,
-            idCategory: idCategoryUpdate,
-            img: [...imgCurrent, ...urls],
-            price: priceUpdate,
-            size: size,
-            name: nameUpdate,
-          };
-          console.log(this.formUpdateProduct.value);
-          console.log(data);
-
-          this.pd.updateProductByID(data).then(() => {
-            this.messageService.add({
-              severity: 'success',
-              summary: 'Success',
-              detail: 'Sửa thành công',
-            });
-          });
-          this.visibleSecond = false;
-          this.formUpdateProduct.reset();
-        })
-        .catch((error) => {
-          console.error(error);
-        });
+      this.visible.set(false);
+      this.messages.add({ severity: 'success', detail: 'Đã lưu sản phẩm.' });
+    } catch (error) {
+      const changed = error instanceof Error && error.message.startsWith('Inventory changed');
+      this.messages.add({ severity: 'error', detail: changed
+        ? 'Tồn kho đã thay đổi. Vui lòng mở lại sản phẩm trước khi lưu.'
+        : 'Không thể lưu sản phẩm. Nội dung đang chỉnh sửa vẫn được giữ.' });
+    } finally {
+      this.busy.set(false);
     }
-    return true;
   }
-  handleDel(id: string) {
-    this.confirmationService.confirm({
-      message: `Xác nhận xóa sản phẩm ?`,
-      icon: 'pi pi-exclamation-triangle',
-      accept: () => {
-        this.pd.deleteProduct(id).then(() => {
-          this.messageService.add({
-            severity: 'info',
-            summary: 'Thông báo',
-            detail: 'Xóa thành công',
-          });
-          this.getData();
-        });
+
+  remove(id: string) {
+    this.confirmation.confirm({
+      message: 'Xóa sản phẩm này?',
+      accept: async () => {
+        try { await this.service.deleteProduct(id); }
+        catch { this.messages.add({ severity: 'error', detail: 'Không thể xóa sản phẩm.' }); }
       },
     });
-  }
-
-  count(id: string) {
-    let availableQuantity = 0;
-    const product: Product = this.products.find((item) => item.id === id)!;
-
-    for (const [sizeName, value] of Object.entries(product?.size)) {
-      availableQuantity += value.amount;
-    }
-    return availableQuantity;
-  }
-  showDialog() {
-    this.visible = true;
-  }
-  showDiaLogUpdate(id: string) {
-    this.visibleSecond = true;
-    this.pd.getProductByID(id).subscribe((data) => {
-      this.formUpdateProduct.patchValue({
-        id: data.id,
-        nameUpdate: data.name,
-        priceUpdate: data.price,
-        dateUpdate: data.date,
-        featureUpdate: data.feature,
-        idCategoryUpdate: data.idCategory,
-        imgCurrent: data.img,
-        ktUpdate: {
-          amountM: data.size.M.amount,
-          soldM: data.size.M.sold,
-          amountL: data.size.L.amount,
-          soldL: data.size.L.sold,
-          amountXL: data.size.XL.amount,
-          soldXL: data.size.XL.sold,
-        },
-      });
-    });
-  }
-  getCatByName(id: string) {
-    let data = this.cat.find((item) => item.id === id);
-    return data?.name;
-  }
-  clear(table: Table) {
-    table.clear();
   }
 }

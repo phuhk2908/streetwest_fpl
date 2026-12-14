@@ -1,23 +1,22 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { AuthService } from 'src/app/core/services/auth/auth.service';
+import { SidebarAdminComponent } from '../../../components/sidebar-admin/sidebar-admin.component';
+import { HeaderAdminComponent } from '../../../components/header-admin/header-admin.component';
 
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-admin',
   templateUrl: './admin.component.html',
   styleUrls: ['./admin.component.scss'],
+  imports: [SidebarAdminComponent, HeaderAdminComponent],
 })
 export class AdminComponent implements OnInit {
   data: any;
   options: any;
 
-  constructor(public authService: AuthService) {
-
-  }
+  constructor(public authService: AuthService) {}
 
   ngOnInit() {
-    this.authService.isAdmin()
+    this.authService.isAdmin();
     const documentStyle = getComputedStyle(document.documentElement);
     const textColor = documentStyle.getPropertyValue('--text-color');
     const textColorSecondary = documentStyle.getPropertyValue(

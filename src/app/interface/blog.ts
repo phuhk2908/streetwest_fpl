@@ -2,7 +2,7 @@ import { Timestamp } from '@angular/fire/firestore';
 
 export interface Blog {
   id?: string;
-  date: Timestamp;
+  date: Timestamp | null;
   thumbnail: string;
   title: string;
   content: string;

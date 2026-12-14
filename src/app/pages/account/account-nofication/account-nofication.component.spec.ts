@@ -8,7 +8,7 @@ describe('AccountNoficationComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [AccountNoficationComponent]
+      imports: [AccountNoficationComponent],
     });
     fixture = TestBed.createComponent(AccountNoficationComponent);
     component = fixture.componentInstance;

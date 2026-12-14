@@ -1,0 +1,16 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function admin() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('role', 0) == 1;
+    }
+    match /images/{file} {
+      allow read: if true;
+      allow create: if admin() && request.resource.size <= 1000000
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif|avif)');
+      allow delete: if admin();
+    }
+  }
+}

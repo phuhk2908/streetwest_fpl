@@ -1,155 +1,40 @@
-<app-sidebar-admin></app-sidebar-admin>
-<section class="dashboard container mx-2 blog-admin">
-    <app-header-admin></app-header-admin>
-
-    <div class="background border shadow p-3 rounded content mt-5 row overflow-hidden">
-        <h5 class="text-uppercase mt-3">Danh sách bài viết</h5>
-        <hr>
-        <div>
-            <p-table #tablePd dataKey="id" [value]="blog" [paginator]="true" [rows]="5" [showCurrentPageReport]="true"
-                [tableStyle]="{ 'min-width': '50rem' }" [globalFilterFields]="['title', 'date']">
-                <ng-template #caption>
-                    <div class="row my-2 justify-content-between">
-                        <div class="col-lg-2">
-                            <button type="button" class="btn btn-outline-secondary" (click)="sidebarVisibleAdd = true">Thêm mới</button>
-                        </div>
-                        <div class="col-lg-8 d-flex justify-content-end">
-                            <span class="p-input-icon-left ml-auto col-lg-10">
-                                <i class="pi pi-search"></i>
-                                <input pInputText type="text" class="w-100" (input)="
-                    tablePd.filterGlobal($any($event.target).value, 'contains')" placeholder="Search keyword" />
-                            </span>
-                            <p-button type="button" ariaLabel="Xóa bộ lọc" icon="pi pi-filter-slash" [outlined]="true" (onClick)="tablePd.clear()"></p-button>
-                        </div>
-                    </div>
-                </ng-template>
-                <ng-template #header>
-                    <tr>
-                        <th style="width: 10%" scope="col">Ảnh</th>
-                        <th style="width: 20%" scope="col" pSortableColumn="title">
-                            Tên bài viết <p-sort-icon field="title"></p-sort-icon>
-                        </th>
-                        <th scope="col" pSortableColumn="date">
-                            Ngày đăng <p-sort-icon field="date"></p-sort-icon>
-                        </th>
-                        <th>Hiện</th>
-                        <th scope="col">Thao tác</th>
-                    </tr>
-                </ng-template>
-                <ng-template #body let-item>
-                    <tr>
-                        <td><img [src]="item.thumbnail" width="50"></td>
-                        <td>{{ item.title.slice(0,20)}}...</td>
-                        <td>{{ item.date.seconds * 1000 | date : "dd-MM-YYYY" }}</td>
-                        <td>
-                            <ng-template [ngIf]="item.block" [ngIfElse]="an">
-                                <div>
-                                    <p-tag icon="pi pi-check" severity="success" value="Hiện"></p-tag>
-                                </div>
-                            </ng-template>
-                        </td>
-                        <td> <button class="btn btn-outline-primary" (click)="modalEdit(item.id)">
-                                <i class="bi bi-pencil-square"></i></button>&nbsp;
-                            <button class="btn btn-outline-danger" (click)="confirmDel(item.id)">
-                                <i class="bi bi-trash-fill"></i></button>
-                        </td>
-                    </tr>
-                </ng-template>
-                <ng-template #paginatorleft>
-                    <p-button (click)="sidebarVisibleAdd = true" icon="pi pi-plus"
-                        [text]="true"></p-button>
-                </ng-template>
-                <ng-template #paginatorright> </ng-template>
-            </p-table>
-        </div>
-    </div>
+<app-sidebar-admin />
+<section class="dashboard container">
+  <app-header-admin />
+  <div class="d-flex justify-content-between align-items-center my-3">
+    <h1 class="h4">Bài viết</h1>
+    <button type="button" class="btn btn-primary" (click)="open()">Thêm mới</button>
+  </div>
+  @if (failed()) {
+    <p role="alert">Không thể tải bài viết.</p>
+    <button type="button" class="btn btn-outline-dark" (click)="refresh()">Thử lại</button>
+  }
+  <p-table [value]="posts()" [paginator]="true" [rows]="10" dataKey="id">
+    <ng-template #header><tr><th scope="col">Tiêu đề</th><th scope="col">Ngày đăng</th><th scope="col">Hiển thị</th><th scope="col">Thao tác</th></tr></ng-template>
+    <ng-template #body let-post>
+      <tr>
+        <td>{{ post.title }}</td><td>{{ post.date?.toDate() | date: 'dd/MM/yyyy' }}</td><td>{{ post.block ? 'Hiện' : 'Ẩn' }}</td>
+        <td class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="open(post)">Sửa</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="remove(post.id)">Xóa</button>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
 </section>
-<p-drawer [(visible)]="sidebarVisibleAdd" position="full">
-    <p-progressbar *ngIf="isLoading" mode="indeterminate"
-        [style]="{'height': '6px','margin-bottom': '10px'}"></p-progressbar>
-    <ng-template #header>
-        <h1>Streetwest</h1>
-    </ng-template>
-    <ng-template #content>
-        <form class="container" [formGroup]="formAddBlog" (ngSubmit)="submitAddBlog(file.files)">
-            <div class="d-flex justify-content-between">
-                <div class="h3">Tạo blog</div>
-                <button class="btnAddBlog" type="submit" [disabled]="isLoading || formAddBlog.invalid">Đăng</button>
-            </div>
-            <div class="h-100">
-                <div class="row">
-                    <div class="col-12 my-3">Tiêu đề<input class="w-100" placeholder="Nhập tiêu đề" type="text"
-                            pInputText formControlName="title" /></div>
-                    <div class="col-auto">Ảnh đại diện <p-fileupload mode="basic" chooseLabel="Choose"
-                            [customUpload]="true" accept="image/*"
-                            [maxFileSize]="1000000" #file></p-fileupload></div>
-                    <div class="col-3"> Ngày đăng<p-datepicker formControlName="date" [showIcon]="true"></p-datepicker>
-                    </div>
-                </div>
-                <div class=" mt-3">
-                    <p-editor formControlName="content" [style]="{ height: '420px' }"></p-editor>
-                </div>
-
-            </div>
-        </form>
-    </ng-template>
-</p-drawer>
-
-
-
-<ng-template #an>
-    <div>
-        <p-tag icon="pi pi-info-circle" severity="info" value="Ẩn"></p-tag>
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" />
+<p-dialog [header]="editing() ? 'Sửa bài viết' : 'Tạo bài viết'" [visible]="visible()" (visibleChange)="visible.set($event)" (onHide)="thumbnail.clear()" [modal]="true"
+  [closable]="!busy()" [closeOnEscape]="!busy()" [style]="{ width: 'min(55rem, 95vw)' }">
+  <form [formGroup]="form" (ngSubmit)="save(thumbnail.files)">
+    <label class="form-label" for="blog-title">Tiêu đề</label>
+    <input class="form-control mb-3" id="blog-title" formControlName="title" required />
+    <label class="form-label" for="blog-date">Ngày đăng</label>
+    <input class="form-control mb-3" id="blog-date" type="date" formControlName="date" required />
+    <div class="mb-3">
+      <p-fileupload #thumbnail mode="basic" chooseLabel="Chọn ảnh đại diện" [customUpload]="true" [maxFileSize]="1000000" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" />
     </div>
-</ng-template>
-
-<div class="card flex justify-content-center">
-    <p-confirmdialog acceptLabel="Có" rejectLabel="Không" [style]="{width: '50vw'}">
-        <ng-template #header>
-            <h3>Xóa Blog</h3>
-        </ng-template>
-    </p-confirmdialog>
-</div>
-
-<p-drawer [(visible)]="sidebarVisibleEdit" position="full">
-    <p-progressbar *ngIf="isLoading" mode="indeterminate"
-        [style]="{'height': '6px','margin-bottom': '10px'}"></p-progressbar>
-    <ng-template #header>
-        <h1>Streetwest</h1>
-    </ng-template>
-    <ng-template #content>
-        <form class="container" [formGroup]="formEditBlog" (ngSubmit)="submitEditBlog(file.files)">
-            <div class="d-flex justify-content-between">
-                <div class="h3">Sửa Blog</div>
-                <button class="btnAddBlog" type="submit" [disabled]="isLoading || formEditBlog.invalid">Đăng</button>
-            </div>
-            <div class="h-100">
-                <div class="row justify-content-start ">
-                    <div class="col-12 my-3">Tiêu đề<input class="w-100" placeholder="Nhập tiêu đề" type="text"
-                            pInputText formControlName="title" /></div>
-                    <div class="col-auto d-flex justify-content-between ">
-                        <div class="col-auto">Ảnh đại diện <p-fileupload mode="basic" chooseLabel="Choose"
-                                [customUpload]="true"
-                                accept="image/*" [maxFileSize]="1000000" #file> </p-fileupload>
-                        </div>
-                        <div class="col-auto d-flex justify-content-center ms-5">
-                            <img [src]="this.formEditBlog.controls['thumbnail'].value" width="100">
-                        </div>
-                    </div>
-
-                    <div class="col-3 ms-5"> Ngày đăng<p-datepicker formControlName="date" [showIcon]="true"
-                            placeholder="Ngày"></p-datepicker>
-                    </div>
-                    <div class="col-3"> Ẩn hiện <br>
-                        <p-togglebutton formControlName="block" onLabel="Hiện" offLabel="Ẩn"></p-togglebutton>
-                    </div>
-                </div>
-
-                <div class=" mt-3">
-                    <p-editor formControlName="content" [style]="{ height: '420px' }"></p-editor>
-                </div>
-
-            </div>
-        </form>
-    </ng-template>
-</p-drawer>
+    <label class="form-check-label mb-3"><input type="checkbox" class="form-check-input me-1" formControlName="block" /> Hiển thị bài viết</label>
+    <app-rich-text-editor formControlName="content" />
+    <button type="submit" class="btn btn-primary mt-3" [disabled]="busy() || form.invalid">{{ busy() ? 'Đang lưu…' : 'Lưu bài viết' }}</button>
+  </form>
+</p-dialog>

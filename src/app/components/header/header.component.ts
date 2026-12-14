@@ -1,59 +1,27 @@
-
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth/auth.service';
-import { MessageService } from 'primeng/api';
-import { CartService } from 'src/app/core/services/cart.service';
-import { Subscription } from 'rxjs';
-import { Product } from 'src/app/interface/product';
-import { ProductService } from 'src/app/core/services/product.services';
-import { Router } from '@angular/router';
-import { WishListService } from 'src/app/core/services/wishlist.service';
+import { CartService } from '../../core/services/cart.service';
+import { WishListService } from '../../core/services/wishlist.service';
 
 @Component({
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-header',
   templateUrl: './header.component.html',
-  styleUrls: ['./header.component.scss'],
-  providers: [MessageService],
+  styleUrl: './header.component.scss',
+  imports: [RouterLink],
 })
-export class HeaderComponent implements OnInit {
-  visible: boolean = true;
-  listCartLength: number = 0;
-  wishList: Product[] = [];
-  listCart: Product[] = [];
+export class HeaderComponent {
+  private readonly cart = inject(CartService);
+  private readonly wish = inject(WishListService);
+  private readonly router = inject(Router);
+  readonly authService = inject(AuthService);
+  readonly visible = signal(true);
+  readonly wishCount = computed(() => this.wish.items().length);
+  readonly listCartLength = computed(() => this.cart.items().reduce((sum, item) => sum + item.quantity, 0));
 
-  constructor(private cartService: CartService, private pd: ProductService,
-    private wish: WishListService,
-    private router: Router, public authService: AuthService) { }
-
-  private subscription: Subscription = new Subscription();
-
-
-  ngOnInit() {
-    this.cartService.getCart().subscribe((data) => {
-      this.listCart = data;
-      this.listCartLength = this.listCart.reduce((acc, cur) => {
-        return acc + cur.quantity!;
-      }, 0);
-    });
-    this.wish.getWishList().subscribe((data) => {
-      this.wishList = data;
-    })
+  sendKeySearch(input: HTMLInputElement) {
+    const search = input.value.trim();
+    input.value = '';
+    void this.router.navigate(['/shop'], { queryParams: search ? { q: search } : {} });
   }
-
-  async sendKeySearch(key: HTMLInputElement) {
-    const data = key.value;
-    this.pd.setKeySearch(data);
-    key.value = '';
-    this.router.navigate(['/shop']);
-  }
-  ngOnDestroy() {
-    if (this.subscription) {
-      this.subscription.unsubscribe();
-    }
-  }
-
 }
-
-

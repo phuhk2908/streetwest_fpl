@@ -1,16 +1,13 @@
 <div class="container mb-5 position-relative">
   <div class="row justify-content-center">
-    <div class="col-lg-4 col-md-6 col-12 text-center" *ngFor="let item of productGroupByCate | keyvalue">
-      <div class="mx-lg-4 my-lg-0 mx-md-2 my-md-2 m-4 item">
-        <div class="image p-4">
-          <img class="img-fluid" [src]="item.value[1]" alt="" />
-        </div>
-        <div class="content mt-4">
-          <span class="countItem fs-5">{{ item.value[0] }} sản phẩm</span>
-          <h3 class="my-3 fw-bolder fs-3">{{ item.key }}</h3>
-          <a href="#" class="text-decoration-none text-muted " [routerLink]="['/shop/', item.value[2]]">Xem thêm</a>
-        </div>
+    @for (category of categories(); track category.id) {
+      <div class="col-lg-4 col-md-6 col-12 text-center">
+        <a class="d-block text-decoration-none item" [routerLink]="['/shop', category.slug]">
+          <div class="image p-4"><img class="img-fluid" loading="lazy" [src]="category.thumbnail" [alt]="category.name" /></div>
+          <h3 class="my-3 fw-bolder fs-3">{{ category.name }}</h3>
+          <span class="text-muted">Xem thêm</span>
+        </a>
       </div>
-    </div>
+    }
   </div>
 </div>

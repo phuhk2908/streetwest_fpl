@@ -1,95 +1,21 @@
-<app-sidebar-admin></app-sidebar-admin>
-<section class="dashboard container mx-0">
-    <app-header-admin></app-header-admin>
-
-    <div class="background border shadow p-2 rounded content mt-5 row overflow-hidden">
-        <h5 class="text-uppercase mt-3">Danh sách bình luận bài viết</h5>
-        <hr>
-        <div>
-            <p-table #tablePd dataKey="id" editMode="row" [value]="comments" [paginator]="true" [rows]="5"
-                [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '50rem' }"
-                [globalFilterFields]="['name', 'block','date']">
-                <ng-template #caption>
-                    <div class="row  my-2 justify-content-between">
-                        <div class="col-lg-2">
-                            <p-button type="button" label="Xóa bộ lọc" icon="pi pi-filter-slash" [outlined]="true" (onClick)=" tablePd.clear();"></p-button>
-                        </div>
-                        <div class="col-lg-8 ">
-                            <span class="p-input-icon-left ml-auto col-lg-10">
-                                <i class="pi pi-search"></i>
-                                <input pInputText type="text" class="w-100"
-                                    (input)="tablePd.filterGlobal($any($event.target).value, 'contains')"
-                                    placeholder="Search keyword" />
-                            </span>
-                        </div>
-                    </div>
-                </ng-template>
-                <ng-template #header>
-                    <tr>
-                        <th style="width: 15%;" scope="col">Bài viết</th>
-                        <th style="width: 15%" scope="col">Họ và tên</th>
-                        <th style="width: 15%" scope="col" pSortableColumn="content">Nội dung</th>
-                        <th scope="col" pSortableColumn="date" field="date">Ngày đăng <p-sort-icon
-                                field="date"></p-sort-icon></th>
-                        <th scope="col" pSortableColumn="like" field="like">Lượt like <p-sort-icon
-                                field="like"></p-sort-icon></th>
-                        <th scope="col" pSortableColumn="block" field="block"> Ẩn hiện <p-sort-icon
-                                field="block"></p-sort-icon></th>
-
-                        <th style="width: 15%;" scope="col">Thao tác</th>
-                    </tr>
-                </ng-template>
-                <ng-template #body let-item let-editing="editing" let-ri="rowIndex">
-                    <tr [pEditableRow]="item">
-                        <td> {{getNameBlog(item.blogID)}}
-                        </td>
-                        <td>{{item.name}}</td>
-                        <td>
-                            {{item.content}}
-                        </td>
-                        <td>{{ +item.date * 1000 | date : "dd/MM/YYYY" }}</td>
-                        <td>{{item.like }}</td>
-                        <td><p-cell-editor>
-                                <ng-template #input>
-                                    <p-selectbutton [options]="stateOptions" [(ngModel)]="item.block" appendTo="body"
-                                        optionLabel="label" optionValue="value"></p-selectbutton>
-                                </ng-template>
-                                <ng-template #output>
-                                    <div *ngIf="item.block; else elseBlock">
-                                        <p-tag value="Hiện"></p-tag>
-                                    </div>
-                                    <ng-template #elseBlock>
-                                        <p-tag value="Ẩn" severity="danger"></p-tag>
-                                    </ng-template>
-
-
-                                </ng-template>
-                            </p-cell-editor></td>
-                        <td>
-                            <div class="flex align-items-center justify-content-center gap-2">
-                                <button *ngIf="!editing" pButton pRipple type="button" pInitEditableRow
-                                    aria-label="Chỉnh sửa" class="p-button-rounded p-button-text"
-                                    (click)="onRowEditInit(item)"><span pButtonIcon class="pi pi-pencil" aria-hidden="true"></span></button>
-                                <button *ngIf="!editing" pButton pRipple type="button" aria-label="Xóa"
-                                    (click)="handleDel(item.id)"
-                                    class="p-button-rounded p-button-text p-button-danger"><span pButtonIcon class="pi pi-trash" aria-hidden="true"></span></button>
-
-                                <button *ngIf="editing" pButton pRipple type="button" pSaveEditableRow
-                                    aria-label="Lưu" (click)="onRowEditSave(item)"
-                                    class="p-button-rounded p-button-text p-button-success mr-2"><span pButtonIcon class="pi pi-check" aria-hidden="true"></span></button>
-                                <button *ngIf="editing" pButton pRipple type="button" pCancelEditableRow
-                                    aria-label="Hủy" (click)="onRowEditCancel(item,ri)"
-                                    class="p-button-rounded p-button-text p-button-danger"><span pButtonIcon class="pi pi-times" aria-hidden="true"></span></button>
-                            </div>
-                        </td>
-                    </tr>
-                </ng-template>
-                <ng-template #paginatorleft>
-                </ng-template>
-                <ng-template #paginatorright>
-
-                </ng-template>
-            </p-table>
-        </div>
-    </div>
+<app-sidebar-admin />
+<section class="dashboard container">
+  <app-header-admin />
+  <h1 class="h4 my-3">Bình luận</h1>
+  <p-table #table [value]="comments()" [paginator]="true" [rows]="10" dataKey="id" [globalFilterFields]="['name', 'content']">
+    <ng-template #caption>
+      <input class="form-control" placeholder="Tìm bình luận" aria-label="Tìm bình luận" (input)="table.filterGlobal($any($event.target).value, 'contains')" />
+    </ng-template>
+    <ng-template #header><tr><th scope="col">Người viết</th><th scope="col">Nội dung</th><th scope="col">Hiển thị</th><th scope="col">Thao tác</th></tr></ng-template>
+    <ng-template #body let-comment>
+      <tr>
+        <td>{{ comment.name }}</td><td>{{ comment.content }}</td><td>{{ comment.block ? 'Hiện' : 'Ẩn' }}</td>
+        <td class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-dark btn-sm" (click)="moderate(comment.id, !comment.block)">{{ comment.block ? 'Ẩn' : 'Hiện' }}</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="remove(comment.id)">Xóa</button>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
 </section>
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" />

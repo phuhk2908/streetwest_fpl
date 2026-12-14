@@ -141,3 +141,8 @@ $main-color: rgb(191, 39, 38);
     }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .account-menu-enter { animation: reveal 180ms ease-out; }
+  @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+}
