@@ -1,3 +1,4 @@
+import { configureComponentTestBed } from 'src/app/testing/component-test-bed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { HomeFeaturedProductComponent } from './home-featured-product.component';
@@ -7,9 +8,7 @@ describe('HomeFeaturedProductComponent', () => {
   let fixture: ComponentFixture<HomeFeaturedProductComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      declarations: [HomeFeaturedProductComponent]
-    });
+    configureComponentTestBed();
     fixture = TestBed.createComponent(HomeFeaturedProductComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ProductService } from 'src/app/core/services/product.services';
 import { ActivatedRoute } from '@angular/router';
@@ -10,6 +10,8 @@ import { Router } from '@angular/router';
 import { WishListService } from 'src/app/core/services/wishlist.service';
 import { MessageService } from 'primeng/api';
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-product-detail',
   templateUrl: './product-detail.component.html',
   styleUrls: ['./product-detail.component.scss'],

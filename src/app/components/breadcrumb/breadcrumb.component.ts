@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Observable } from 'rxjs/internal/Observable';
 import { BreadcrumbsService } from 'src/app/core/services/breadcrumb.services';
 interface Breadcrumb {
@@ -6,6 +6,8 @@ interface Breadcrumb {
   url: string;
 }
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-breadcrumb',
   templateUrl: './breadcrumb.component.html',
   styleUrls: ['./breadcrumb.component.scss']

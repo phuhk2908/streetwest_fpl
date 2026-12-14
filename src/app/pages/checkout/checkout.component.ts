@@ -1,15 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { CartService } from 'src/app/core/services/cart.service';
-import { OrderService } from 'src/app/core/services/order.service';
-import { ProductService } from 'src/app/core/services/product.services';
-import { take } from 'rxjs/operators';
+import { firstValueFrom } from 'rxjs';
 import { Product } from 'src/app/interface/product';
-import { Subscription } from 'rxjs';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-checkout',
   templateUrl: './checkout.component.html',
   styleUrls: ['./checkout.component.scss'],
@@ -19,14 +17,12 @@ export class CheckoutComponent implements OnInit {
   total: number = 0;
   idOrder: string = '';
   isSubmit: boolean = false;
+  isSubmitting = false;
   cartDetail: Product[] = [];
-  private subscription = new Subscription();
   constructor(
     private _fb: FormBuilder,
     private cartService: CartService,
-    private messageService: MessageService,
-    private productService: ProductService,
-    private orderService: OrderService
+    private messageService: MessageService
   ) {
     window.scrollTo(0, 0);
   }
@@ -54,31 +50,23 @@ export class CheckoutComponent implements OnInit {
   }
 
   async order() {
-    this.cartService
-      .getCart()
-      .pipe(take(1))
-      .subscribe(async (data) => {
-        this.idOrder = await this.cartService.saveOrder(data);
-        this.cartService.createOrder(this.formCheckout.value, this.idOrder);
-        data.forEach((el) => {
-          for (const [sizeName, value] of Object.entries(el.size)) {
-            if (sizeName === el.sizeSelected) {
-              value.amount -= el.quantity!;
-              value.sold += el.quantity!;
-            }
-          }
-          this.productService.updateProductByID(el);
-        });
-        this.isSubmit = true;
-        this.orderService.getIdDetailOrder(this.idOrder).subscribe((data) => {
-          this.cartDetail = data.cart;
-        });
-      });
-  }
-  ngOnDestroy() {
-    if (this.isSubmit) {
+    if (this.isSubmitting || this.isSubmit || this.formCheckout.invalid) {
+      return;
+    }
+    this.isSubmitting = true;
+    try {
+      const cart = await firstValueFrom(this.cartService.getCart());
+      this.idOrder = await this.cartService.createOrder(this.formCheckout.value, cart);
+      this.cartDetail = cart;
+      this.isSubmit = true;
       this.cartService.removeAllProduct();
-      this.subscription.unsubscribe();
+    } catch {
+      this.messageService.add({
+        severity: 'error',
+        detail: 'Không thể đặt hàng. Vui lòng thử lại.',
+      });
+    } finally {
+      this.isSubmitting = false;
     }
   }
 }

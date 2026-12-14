@@ -1,12 +1,15 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { AuthService } from 'src/app/core/services/auth/auth.service';
 import { BlogService } from 'src/app/core/services/blog.service';
 import { Blog } from 'src/app/interface/blog';
-import * as moment from 'moment';
+import moment from 'moment';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { CommentI } from 'src/app/interface/comment';
 import { Subscription } from 'rxjs';
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-blogdetails',
   templateUrl: './blogdetails.component.html',
   styleUrls: ['./blogdetails.component.scss'],
@@ -17,17 +20,15 @@ export class BlogdetailsComponent implements OnInit {
   blog: Blog = <Blog>{};
   allComment: CommentI[] = [];
   id: string = this.route.snapshot.params['id'];
-  isLogin: boolean = false;
   page: number = 0;
   totalRecords: number = 0;
   rows: number = 5;
   private subscription = new Subscription();
-  constructor(private blogService: BlogService, private route: ActivatedRoute) {
+  constructor(private blogService: BlogService, private route: ActivatedRoute, public authService: AuthService) {
     window.scrollTo(0, 0);
   }
   ngOnInit() {
     this.fetchData();
-    this.checkLogin();
     this.initFrmCmt();
   }
   initFrmCmt() {
@@ -36,11 +37,14 @@ export class BlogdetailsComponent implements OnInit {
       content: new FormControl('', Validators.required),
     });
   }
-  handlePostCmt() {
-    const user = JSON.parse(localStorage.getItem('user')!);
+  async handlePostCmt() {
+    const user = await this.authService.getCurrentUser();
+    if (!user || this.frmCmt.invalid) {
+      return;
+    }
     const data: CommentI = {
-      name: this.frmCmt.value.name || user?.displayName,
-      userID: user?.uid as string,
+      name: this.frmCmt.value.name || user.displayName || 'Khách hàng',
+      userID: user.uid,
       blogID: this.id,
       content: this.frmCmt.value.content as string,
       date: moment().unix().toString(),
@@ -48,7 +52,7 @@ export class BlogdetailsComponent implements OnInit {
       dislike: 0,
       block: true
     };
-    this.blogService.postComment(data);
+    await this.blogService.postComment(data);
     this.frmCmt.reset();
     this.fetchData();
   }
@@ -69,11 +73,6 @@ export class BlogdetailsComponent implements OnInit {
     this.page = event.first;
     this.rows = event.rows;
     this.fetchData()
-  }
-  checkLogin() {
-    const user = JSON.parse(localStorage.getItem('user')!);
-    if (user?.uid == undefined) return;
-    this.isLogin = true;
   }
   ngOnDestroy() {
     this.subscription.unsubscribe();

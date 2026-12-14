@@ -9,7 +9,7 @@
     ></ng-container>
   </ng-container>
   <div class="container" *ngIf="!isSubmit">
-    <form class="" [formGroup]="formCheckout" (submit)="order()">
+    <form [formGroup]="formCheckout" (ngSubmit)="order()">
       <div class="row">
         <div class="col-lg-6 col-md-12">
           <div class="billing-details">
@@ -120,7 +120,7 @@
                 <button
                   type="submit"
                   class="default-btn fw-medium mt-3"
-                  [disabled]="!formCheckout.valid"
+                  [disabled]="isSubmitting || formCheckout.invalid"
                 >
                   Đặt hàng
                 </button>

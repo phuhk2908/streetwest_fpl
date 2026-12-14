@@ -3,11 +3,11 @@ import { NgModule } from '@angular/core';
 import { environment } from '../environments/environment';
 
 import { BrowserModule } from '@angular/platform-browser';
-import { FirebaseApp, initializeApp, provideFirebaseApp } from '@angular/fire/app';
+import { initializeApp, provideFirebaseApp } from '@angular/fire/app';
 import { getFirestore, provideFirestore } from '@angular/fire/firestore';
 import { getStorage, provideStorage } from '@angular/fire/storage';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { HttpClientModule } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { TableModule } from 'primeng/table';
 import { DialogModule } from 'primeng/dialog';
 
@@ -48,7 +48,9 @@ import { FIREBASE_OPTIONS } from '@angular/fire/compat';
 import { DashboardComponent } from './admin/pages/admin/dashboard/dashboard.component';
 import { ForgotPasswordComponent } from './pages/account/forgot-password/forgot-password.component';
 import { VerifyEmailComponent } from './pages/account/verify-email/verify-email.component';
-import { ChipsModule } from 'primeng/chips';
+import { providePrimeNG } from 'primeng/config';
+import { definePreset } from '@primeuix/themes';
+import Lara from '@primeuix/themes/lara';
 import { PasswordModule } from 'primeng/password';
 import { ButtonModule } from 'primeng/button';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -66,7 +68,7 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { FileUploadModule } from 'primeng/fileupload';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { TagModule } from 'primeng/tag';
-import { SidebarModule } from 'primeng/sidebar';
+import { DrawerModule } from 'primeng/drawer';
 import { InputMaskModule } from 'primeng/inputmask';
 
 import { AdminloginComponent } from './pages/admin/adminlogin/adminlogin.component';
@@ -83,12 +85,37 @@ import { EditorModule } from 'primeng/editor';
 import { AdminBlogComponent } from './admin/pages/admin/admin-blog/admin-blog.component';
 import { DynamicDialogModule } from 'primeng/dynamicdialog';
 import { FieldsetModule } from 'primeng/fieldset';
-import { CalendarModule } from 'primeng/calendar';
+import { DatePickerModule } from 'primeng/datepicker';
+import { SelectModule } from 'primeng/select';
 import { AuthGuard } from './core/guard/auth.guard';
 import { getAnalytics, provideAnalytics } from '@angular/fire/analytics';
 import { ToggleButtonModule } from 'primeng/togglebutton';
 import { AdminCommentsComponent } from './admin/pages/admin/admin-comments/admin-comments.component';
 
+declare const PRIMEUI_LICENSE_KEY: string | undefined;
+
+const laraLightBlue = definePreset(Lara, {
+  semantic: {
+    primary: {
+      50: '{blue.50}',
+      100: '{blue.100}',
+      200: '{blue.200}',
+      300: '{blue.300}',
+      400: '{blue.400}',
+      500: '{blue.500}',
+      600: '{blue.600}',
+      700: '{blue.700}',
+      800: '{blue.800}',
+      900: '{blue.900}',
+      950: '{blue.950}',
+    },
+  },
+});
+
+const primeNgProvider = providePrimeNG({
+  theme: { preset: laraLightBlue, options: { darkModeSelector: false } },
+  license: PRIMEUI_LICENSE_KEY,
+});
 
 @NgModule({
   declarations: [
@@ -144,11 +171,6 @@ import { AdminCommentsComponent } from './admin/pages/admin/admin-comments/admin
     HomeModule,
     CarouselModule,
     HomeFeaturedProductModule,
-    provideFirebaseApp(() => initializeApp(environment.firebase)),
-    provideFirestore(() => getFirestore()),
-    provideStorage(() => getStorage()),
-    provideAnalytics(() => getAnalytics()),
-    ChipsModule,
     PasswordModule,
     ButtonModule,
     SelectButtonModule,
@@ -161,7 +183,6 @@ import { AdminCommentsComponent } from './admin/pages/admin/admin-comments/admin
     ListboxModule,
     StyleClassModule,
     PaginatorModule,
-    HttpClientModule,
     TableModule,
     DialogModule,
     SliderModule,
@@ -169,16 +190,23 @@ import { AdminCommentsComponent } from './admin/pages/admin/admin-comments/admin
     FileUploadModule,
     ConfirmDialogModule,
     TagModule,
-    SidebarModule,
+    DrawerModule,
     NgOptimizedImage,
     EditorModule,
     InputMaskModule,
     DynamicDialogModule,
     FieldsetModule,
-    CalendarModule,
+    DatePickerModule,
+    SelectModule,
     ProgressBarModule
   ],
   providers: [
+    provideFirebaseApp(() => initializeApp(environment.firebase)),
+    provideFirestore(() => getFirestore()),
+    provideStorage(() => getStorage()),
+    provideAnalytics(() => getAnalytics()),
+    provideHttpClient(withXhr()),
+    primeNgProvider,
     AuthService,
     AuthAdminGuard,
     AuthGuard,

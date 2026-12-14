@@ -7,14 +7,15 @@ import {
 import { Router } from '@angular/router';
 import { AngularFireAuth } from '@angular/fire/compat/auth';
 import { MessageService } from 'primeng/api';
-import { Firestore, collection, doc, docData, getDocs, query, where } from '@angular/fire/firestore';
-import { Observable } from 'rxjs';
+import { Firestore, collection, doc, getDocFromServer, getDocs, query, where } from '@angular/fire/firestore';
+import { firstValueFrom } from 'rxjs';
+import type firebase from 'firebase/compat/app';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
-  userData: any; // Save logged in user data
+  userData: firebase.User | null = null;
   isLoading: boolean = false;
 
   constructor(
@@ -26,20 +27,16 @@ export class AuthService {
     private firestore: Firestore
 
   ) {
-    /* Saving user data in localstorage when
-  logged in and setting up null when logged out */
+    // Remove the legacy copy of the Firebase user, which included session tokens.
+    localStorage.removeItem('user');
     this.afAuth.authState.subscribe((user) => {
-      if (user) {
-        this.userData = user;
-        localStorage.setItem('user', JSON.stringify(this.userData));
-        JSON.parse(localStorage.getItem('user')!);
-      } else {
-        localStorage.setItem('user', 'null');
-        JSON.parse(localStorage.getItem('user')!);
-      }
+      this.userData = user;
     });
   }
 
+  getCurrentUser(): Promise<firebase.User | null> {
+    return firstValueFrom(this.afAuth.authState);
+  }
 
   async getRole(uid: string) {
     let user: any;
@@ -54,13 +51,12 @@ export class AuthService {
     return user;
   }
   async isAdmin() {
-    const user = JSON.parse(localStorage.getItem('user')!);
-    const isUser = this.getRole(user.uid).then(res => res);
-    const isAdmin = await (isUser.then((data) => {
-      if (data.role === 1) return true;
-      else return false;
-    }))
-    return isAdmin;
+    const user = await this.getCurrentUser();
+    if (!user) {
+      return false;
+    }
+    const profile = await getDocFromServer(doc(this.firestore, 'users', user.uid));
+    return profile.data()?.['role'] === 1;
   }
   // Sign in with email/password
   SignIn(email: string, password: string) {
@@ -131,11 +127,8 @@ export class AuthService {
       });
   }
 
-  // Returns true when user is looged in and email is verified
   get isLoggedIn(): boolean {
-    const user = JSON.parse(localStorage.getItem('user')!);
-    return user !== null;
-    // && user.emailVerified !== false;
+    return this.userData !== null;
   }
 
   // Sign in with Google
@@ -186,7 +179,6 @@ provider in Firestore database using AngularFirestore + AngularFirestoreDocument
   // Sign out
   SignOut() {
     return this.afAuth.signOut().then(() => {
-      localStorage.removeItem('user');
       location.reload();
       this.router.navigate(['home']);
     });

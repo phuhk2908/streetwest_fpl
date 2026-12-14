@@ -1,8 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { animate, style, transition, trigger } from '@angular/animations';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-account',
   templateUrl: './account.component.html',
   styleUrls: ['./account.component.scss'],
@@ -26,5 +28,7 @@ export class AccountComponent implements OnInit {
 
   ngOnInit() {}
 
-  user = JSON.parse(localStorage.getItem('user')!);
+  get user() {
+    return this.authService.userData;
+  }
 }

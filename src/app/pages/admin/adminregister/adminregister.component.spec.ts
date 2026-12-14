@@ -1,3 +1,4 @@
+import { configureComponentTestBed } from 'src/app/testing/component-test-bed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AdminregisterComponent } from './adminregister.component';
@@ -7,9 +8,7 @@ describe('AdminregisterComponent', () => {
   let fixture: ComponentFixture<AdminregisterComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      declarations: [AdminregisterComponent]
-    });
+    configureComponentTestBed();
     fixture = TestBed.createComponent(AdminregisterComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

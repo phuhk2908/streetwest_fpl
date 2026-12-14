@@ -114,20 +114,13 @@
                 class="fa-regular fa-user user"
               >
                 <div class="box-user" [hidden]="visible">
-                  <ul *ngIf="!authService.userData as user; else haveUser">
-                    <li><a routerLink="sign-in">Đăng nhập</a></li>
-                    <li><a routerLink="sign-up">Đăng ký</a></li>
-                  </ul>
-                  <ng-template #haveUser>
-                    <ul>
+                    <ul *ngIf="authService.userData as user; else guest">
                       <li>
                         <div class="d-flex align-items-center">
                           <div>
                             <img
                               [src]="
-                                authService.userData.photoURL === null
-                                  ? 'https://firebasestorage.googleapis.com/v0/b/streetwest-fdf41.appspot.com/o/z4459103602205_0a5c0cc952dd8e7b627208cf9af136ec.jpg?alt=media&token=f932f7b6-86ae-431b-8d1a-bb94de586f51'
-                                  : authService.userData.photoURL
+                                user.photoURL ?? '/assets/images/icons8-user-48.png'
                               "
                               alt=""
                               width="20"
@@ -136,7 +129,7 @@
                           </div>
                           <span class="ms-3"
                             ><strong>{{
-                              authService.userData.displayName
+                              user.displayName
                             }}</strong></span
                           >
                         </div>
@@ -146,6 +139,11 @@
                       </li>
                       <hr />
                       <li><a (click)="authService.SignOut()">Đăng xuất</a></li>
+                    </ul>
+                  <ng-template #guest>
+                    <ul>
+                      <li><a routerLink="/sign-in">Đăng nhập</a></li>
+                      <li><a routerLink="/sign-up">Đăng ký</a></li>
                     </ul>
                   </ng-template>
                 </div>

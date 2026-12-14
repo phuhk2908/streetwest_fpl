@@ -1,7 +1,10 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { AuthService } from 'src/app/core/services/auth/auth.service';
 import { OrderService } from 'src/app/core/services/order.service';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-account-order',
   templateUrl: './account-order.component.html',
   styleUrls: ['./account-order.component.scss'],
@@ -9,13 +12,13 @@ import { OrderService } from 'src/app/core/services/order.service';
 export class AccountOrderComponent {
   orderItem: any;
   orderList: any[] = [];
-  constructor(private orderService: OrderService) {}
+  constructor(private orderService: OrderService, private authService: AuthService) {}
   ngOnInit() {
     this.fetchOrderList();
   }
   async fetchOrderList() {
-    const user = JSON.parse(localStorage.getItem('user') || '');
-    if (user != undefined) {
+    const user = await this.authService.getCurrentUser();
+    if (user) {
       this.orderList = await this.orderService.getOrderByIDUser(user.uid);
     }
   }

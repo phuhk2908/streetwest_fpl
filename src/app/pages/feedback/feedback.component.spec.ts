@@ -1,3 +1,4 @@
+import { configureComponentTestBed } from 'src/app/testing/component-test-bed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { FeedbackComponent } from './feedback.component';
@@ -7,9 +8,7 @@ describe('FeedbackComponent', () => {
   let fixture: ComponentFixture<FeedbackComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      declarations: [FeedbackComponent]
-    });
+    configureComponentTestBed();
     fixture = TestBed.createComponent(FeedbackComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

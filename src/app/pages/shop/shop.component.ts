@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { OrderByDirection } from '@angular/fire/firestore';
 import { MessageService } from 'primeng/api';
 import { ProductService } from 'src/app/core/services/product.services';
@@ -9,6 +9,8 @@ import { WishListService } from 'src/app/core/services/wishlist.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, Subscription, finalize, takeUntil } from 'rxjs';
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-shop',
   templateUrl: './shop.component.html',
   styleUrls: ['./shop.component.scss'],

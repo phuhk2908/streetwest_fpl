@@ -1,7 +1,9 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Product } from 'src/app/interface/product';
 import { ProductService } from 'src/app/core/services/product.services';
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-home-category',
   templateUrl: './home-category.component.html',
   styleUrls: ['./home-category.component.scss'],

@@ -4,7 +4,7 @@
     <i class="fa-solid fa-magnifying-glass mx-3"></i><i class="fa-solid fa-bell"></i>
   </div>
   <div class="col-2 text-end m-0">
-    <h5 class="pt-1">{{ authService.userData?.displayName.split(' ').slice(0, 3).join(' ') }}</h5>
+    <h5 class="pt-1">{{ authService.userData?.displayName?.split(' ')?.slice(0, 3)?.join(' ') }}</h5>
   </div>
   <div class="col-1 d-flex align-items-center justify-content-center">
     <img [src]="

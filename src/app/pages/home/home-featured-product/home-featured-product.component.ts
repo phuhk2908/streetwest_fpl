@@ -1,9 +1,11 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { Router } from '@angular/router';
 import { OwlOptions } from "ngx-owl-carousel-o";
 import { Product } from 'src/app/interface/product';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-home-featured-product',
   templateUrl: './home-featured-product.component.html',
   styleUrls: ['./home-featured-product.component.scss']

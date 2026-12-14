@@ -1,3 +1,4 @@
+import { configureComponentTestBed } from 'src/app/testing/component-test-bed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { HeaderAdminComponent } from './header-admin.component';
@@ -7,9 +8,7 @@ describe('HeaderAdminComponent', () => {
   let fixture: ComponentFixture<HeaderAdminComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      declarations: [HeaderAdminComponent]
-    });
+    configureComponentTestBed();
     fixture = TestBed.createComponent(HeaderAdminComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

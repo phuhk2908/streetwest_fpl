@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import {
   ConfirmEventType,
   ConfirmationService,
@@ -12,6 +12,8 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { AngularFireStorage } from '@angular/fire/compat/storage';
 import { finalize } from 'rxjs';
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-adminproduct',
   templateUrl: './adminproduct.component.html',
   styleUrls: ['./adminproduct.component.scss'],
@@ -24,7 +26,6 @@ export class AdminproductComponent implements OnInit {
   cat: any[] = [];
   tableData: any[] = [];
   cols: any[] = [];
-  uploadedFiles: any[] = [];
   visible: boolean = false;
   visibleSecond: boolean = false;
   constructor(
@@ -75,21 +76,9 @@ export class AdminproductComponent implements OnInit {
       this.products = data;
     });
   }
-  onUpload(event: { files: any }) {
-    for (let file of event.files) {
-      this.uploadedFiles?.push(file);
-      console.log(this.uploadedFiles);
-    }
-    this.messageService.add({
-      severity: 'info',
-      summary: 'Đã upload file',
-      detail: '',
-    });
-  }
-
   handErr(result: string) { }
 
-  onSubmit() {
+  onSubmit(files: File[]) {
     if (this.formAddProduct.invalid) {
       this.messageService.add({
         key: 'toast2',
@@ -99,7 +88,7 @@ export class AdminproductComponent implements OnInit {
       });
       return false;
     } else {
-      if (this.uploadedFiles?.length === 0) {
+      if (files.length === 0) {
         this.messageService.add({
           key: 'toast2',
           severity: 'warn',
@@ -109,7 +98,7 @@ export class AdminproductComponent implements OnInit {
         return false;
       } else {
         this.pd
-          .uploadImages(this.uploadedFiles)
+          .uploadImages(files)
           .then((urls) => {
             let img = urls;
             const { name, kt, ...r } = this.formAddProduct.value;
@@ -127,7 +116,6 @@ export class AdminproductComponent implements OnInit {
                 detail: 'Thêm thành công',
               });
             });
-            this.uploadedFiles = [];
             this.visible = false;
             this.formAddProduct = this._fb.group({
               name: ['', Validators.required],
@@ -149,7 +137,7 @@ export class AdminproductComponent implements OnInit {
     }
     return true;
   }
-  onUpdate() {
+  onUpdate(files: File[]) {
     if (this.formUpdateProduct.invalid) {
       this.messageService.add({
         key: 'toast2',
@@ -160,7 +148,7 @@ export class AdminproductComponent implements OnInit {
       return false;
     } else {
       this.pd
-        .uploadImages(this.uploadedFiles)
+        .uploadImages(files)
         .then((urls) => {
           const {
             id,
@@ -198,7 +186,6 @@ export class AdminproductComponent implements OnInit {
               detail: 'Sửa thành công',
             });
           });
-          this.uploadedFiles = [];
           this.visibleSecond = false;
           this.formUpdateProduct.reset();
         })

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
 import { AngularFireStorage } from '@angular/fire/compat/storage';
 import { FormBuilder } from '@angular/forms';
 import { ConfirmationService, MessageService, SelectItem } from 'primeng/api';
@@ -9,6 +9,8 @@ import { OrderService } from 'src/app/core/services/order.service';
 import { ProductService } from 'src/app/core/services/product.services';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-adminorder',
   templateUrl: './adminorder.component.html',
   styleUrls: ['./adminorder.component.scss']

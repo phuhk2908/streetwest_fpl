@@ -7,12 +7,10 @@
     <div>
       <p-table #tablePd dataKey="id" [value]="products" [paginator]="true" [rows]="5" [showCurrentPageReport]="true"
         [tableStyle]="{ 'min-width': '50rem' }" [globalFilterFields]="['name', 'price', 'idCategory']">
-        <ng-template pTemplate="caption">
+        <ng-template #caption>
           <div class="row my-2 justify-content-between">
             <div class="col-lg-2">
-              <div pButton class="btn btn-outline-secondary" (click)="showDialog()">
-                Thêm mới
-              </div>
+              <button type="button" class="btn btn-outline-secondary" (click)="showDialog()">Thêm mới</button>
             </div>
             <div class="col-lg-8 d-flex justify-content-end">
               <span class="p-input-icon-left ml-auto col-lg-10">
@@ -21,27 +19,27 @@
                     tablePd.filterGlobal($any($event.target).value, 'contains')
                   " placeholder="Search keyword" />
               </span>
-              <div pButton class="p-button-outlined col-lg-2" icon="pi pi-filter-slash" (click)="clear(tablePd)"></div>
+              <p-button type="button" ariaLabel="Xóa bộ lọc" icon="pi pi-filter-slash" [outlined]="true" (onClick)="clear(tablePd)"></p-button>
             </div>
           </div>
         </ng-template>
-        <ng-template pTemplate="header">
+        <ng-template #header>
           <tr>
             <th style="width: 10%" scope="col">Ảnh</th>
             <th style="width: 20%" scope="col" pSortableColumn="name">
-              Tên sản phẩm <p-sortIcon field="name"></p-sortIcon>
+              Tên sản phẩm <p-sort-icon field="name"></p-sort-icon>
             </th>
             <th class="w-th" scope="col" pSortableColumn="idCategory">
-              Loại <p-sortIcon field="idCategory"></p-sortIcon>
+              Loại <p-sort-icon field="idCategory"></p-sort-icon>
             </th>
             <th class="w-th" scope="col" pSortableColumn="price">
-              Giá <p-sortIcon field="price"></p-sortIcon>
+              Giá <p-sort-icon field="price"></p-sort-icon>
             </th>
             <th class="w-th">Số lượng</th>
             <th class="w-th" scope="col">Thao tác</th>
           </tr>
         </ng-template>
-        <ng-template pTemplate="body" let-item>
+        <ng-template #body let-item>
           <tr>
             <td><img class="" [src]="item.img[0]" alt="" width="50" /></td>
             <td>{{ item.name }}</td>
@@ -57,10 +55,10 @@
             </td>
           </tr>
         </ng-template>
-        <ng-template pTemplate="paginatorleft">
-          <p-button type="button" icon="pi pi-plus" styleClass="p-button-text" (click)="showDialog()"></p-button>
+        <ng-template #paginatorleft>
+          <p-button type="button" icon="pi pi-plus" [text]="true" (click)="showDialog()"></p-button>
         </ng-template>
-        <ng-template pTemplate="paginatorright"> </ng-template>
+        <ng-template #paginatorright> </ng-template>
       </p-table>
 
     </div>
@@ -68,8 +66,8 @@
 </section>
 
 <div class="flex justify-content-center">
-  <p-dialog header="Thêm sản phẩm mới" [(visible)]="visible" [style]="{ width: '90vw', height: '100vh' }">
-    <form class="m-auto bg-white w-100 rounded row" [formGroup]="formAddProduct" (ngSubmit)="onSubmit()">
+  <p-dialog header="Thêm sản phẩm mới" [(visible)]="visible" (onHide)="newPhotos.clear()" [style]="{ width: '90vw', height: '100vh' }">
+    <form class="m-auto bg-white w-100 rounded row" [formGroup]="formAddProduct" (ngSubmit)="onSubmit(newPhotos.files)">
       <div class="col-6">
         <div class="mb-3">
           Tên sản phẩm<input formControlName="name" class="form-control my-2" />
@@ -123,16 +121,8 @@
           Ảnh sản phẩm
           <div class="">
             <p-toast></p-toast>
-            <p-fileUpload name="uploadedFiles[]" url="https://www.primefaces.org/cdn/api/upload.php"
-              (onUpload)="onUpload($event)" [multiple]="true" accept="image/*" [maxFileSize]="1000000" [fileLimit]="2">
-              <ng-template pTemplate="content">
-                <ul *ngIf="uploadedFiles.length">
-                  <li *ngFor="let file of uploadedFiles">
-                    {{ file.name }} - {{ file.size }} bytes
-                  </li>
-                </ul>
-              </ng-template>
-            </p-fileUpload>
+            <p-fileupload #newPhotos [customUpload]="true" [showUploadButton]="false"
+              [multiple]="true" accept="image/*" [maxFileSize]="1000000" [fileLimit]="2"></p-fileupload>
           </div>
         </div>
       </div>
@@ -147,19 +137,15 @@
 </div>
 <p-toast key="toast2"></p-toast>
 <p-toast></p-toast>
-<p-confirmDialog #cd [style]="{ width: '50vw' }">
-  <ng-template pTemplate="header">
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" [style]="{ width: '50vw' }">
+  <ng-template #header>
     <h3>Sản phẩm</h3>
   </ng-template>
-  <ng-template pTemplate="footer">
-    <button type="button" pButton icon="pi pi-check" label="Yes" (click)="cd.accept()"></button>
-    <button type="button" pButton icon="pi pi-times" label="No" (click)="cd.reject()"></button>
-  </ng-template>
-</p-confirmDialog>
+</p-confirmdialog>
 <!-- handleUpdateProduct -->
 <div class="flex justify-content-center">
-  <p-dialog header="Cập nhật sản phẩm " [(visible)]="visibleSecond" [style]="{ width: '90vw', height: '100vh' }">
-    <form class="m-auto bg-white w-100 rounded row" [formGroup]="formUpdateProduct" (ngSubmit)="onUpdate()">
+  <p-dialog header="Cập nhật sản phẩm " [(visible)]="visibleSecond" (onHide)="updatedPhotos.clear()" [style]="{ width: '90vw', height: '100vh' }">
+    <form class="m-auto bg-white w-100 rounded row" [formGroup]="formUpdateProduct" (ngSubmit)="onUpdate(updatedPhotos.files)">
       <div class="col-6">
         <div class="mb-3">
           Tên sản phẩm<input formControlName="nameUpdate" class="form-control my-2" />
@@ -240,16 +226,8 @@
           Chọn ảnh mới
           <div class="">
             <p-toast></p-toast>
-            <p-fileUpload name="uploadedFiles[]" url="https://www.primefaces.org/cdn/api/upload.php"
-              (onUpload)="onUpload($event)" [multiple]="true" accept="image/*" [maxFileSize]="1000000" [fileLimit]="2">
-              <ng-template pTemplate="content">
-                <ul *ngIf="uploadedFiles.length">
-                  <li *ngFor="let file of uploadedFiles">
-                    {{ file.name }} - {{ file.size }} bytes
-                  </li>
-                </ul>
-              </ng-template>
-            </p-fileUpload>
+            <p-fileupload #updatedPhotos [customUpload]="true" [showUploadButton]="false"
+              [multiple]="true" accept="image/*" [maxFileSize]="1000000" [fileLimit]="2"></p-fileupload>
           </div>
         </div>
       </div>

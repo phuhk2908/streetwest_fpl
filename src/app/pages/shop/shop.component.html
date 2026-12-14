@@ -22,7 +22,7 @@
               <span>{{ filterPrice[1] | vnd }}</span>
             </div>
 
-            <p-slider [(ngModel)]="filterPrice" [range]="true" styleClass="prime-slider-override" [max]="maxPrice"
+            <p-slider [(ngModel)]="filterPrice" [range]="true" class="prime-slider-override" [max]="maxPrice"
               (onChange)="handleChangePrice($event)" [step]="10000" #price></p-slider>
             <div class="d-flex justify-content-center mt-5 "><a class="btn btn-danger  " href="/shop">Làm mới</a></div>
 

@@ -1,10 +1,10 @@
 # StreetWest
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 16.0.2.
+StreetWest uses Angular 22. Check the Node.js version range in `package.json`, then install the locked dependencies with `npm ci`.
 
 ## Development server
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+Run `npm start` and open `http://localhost:4200/`. The dev server reloads when source files change.
 
 ## Code scaffolding
 
@@ -12,12 +12,17 @@ Run `ng generate component component-name` to generate a new component. You can 
 
 ## Build
 
-ng build --configuration production
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+Run `npm run build` for a production build. Firebase Hosting serves the output from `dist/street-west/`.
+
+## PrimeUI license
+
+Set `PRIMEUI_LICENSE_KEY` in `.env.local` to the key from your PrimeUI account. If the file is missing, copy `.env.example` to create it. Restart `npm start` or rerun `npm run build` after changing the value. For CI builds, set the same variable in the build environment.
+
+Keep `.env.local` out of Git. PrimeNG validates this key in the browser, so the built JavaScript contains it. For details on key coverage, see the [PrimeUI license setup guide](https://blog.primeui.dev/blog/setting-up-a-primeui-license-key/).
 
 ## Running unit tests
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Run `npm test -- --watch=false` to execute the unit tests once with Vitest.
 
 ## Running end-to-end tests
 

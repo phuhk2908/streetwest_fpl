@@ -9,11 +9,10 @@
             <p-table #tablePd dataKey="id" editMode="row" [value]="orders" [paginator]="true" [rows]="5"
                 [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '50rem' }"
                 [globalFilterFields]="['fullName', 'phone','address']">
-                <ng-template pTemplate="caption">
+                <ng-template #caption>
                     <div class="row  my-2 justify-content-between">
                         <div class="col-lg-2">
-                            <div pButton label="Clear" class="p-button-outlined " icon="pi pi-filter-slash"
-                                (click)="clear(tablePd)"></div>
+                            <p-button type="button" label="Xóa bộ lọc" icon="pi pi-filter-slash" [outlined]="true" (onClick)="clear(tablePd)"></p-button>
                         </div>
                         <div class="col-lg-8 ">
                             <span class="p-input-icon-left ml-auto col-lg-10">
@@ -25,23 +24,23 @@
                         </div>
                     </div>
                 </ng-template>
-                <ng-template pTemplate="header">
+                <ng-template #header>
                     <tr>
                         <th style="width: 10%" scope="col" pSortableColumn="id">Chi tiết</th>
                         <th style="width: 15%" scope="col" pSortableColumn="fullName">Họ và tên</th>
-                        <th style="width: 20%" scope="col" pSortableColumn="phone"> Số điện thoại<p-sortIcon
-                                field="phone"></p-sortIcon>
+                        <th style="width: 20%" scope="col" pSortableColumn="phone"> Số điện thoại<p-sort-icon
+                                field="phone"></p-sort-icon>
                         </th>
-                        <th style="width: 25%" scope="col" pSortableColumn="address">Địa chỉ <p-sortIcon
-                                field="address"></p-sortIcon>
+                        <th style="width: 25%" scope="col" pSortableColumn="address">Địa chỉ <p-sort-icon
+                                field="address"></p-sort-icon>
                         </th>
-                        <th style="width: 15%" scope="col" pSortableColumn="status">Trạng thái <p-sortIcon
-                                field="status"></p-sortIcon>
+                        <th style="width: 15%" scope="col" pSortableColumn="status">Trạng thái <p-sort-icon
+                                field="status"></p-sort-icon>
                         </th>
                         <th style="width: 15%;" scope="col">Thao tác</th>
                     </tr>
                 </ng-template>
-                <ng-template pTemplate="body" let-item let-editing="editing" let-ri="rowIndex">
+                <ng-template #body let-item let-editing="editing" let-ri="rowIndex">
                     <tr [pEditableRow]="item">
                         <td>
                             <div class="text-secondary pointer-cus " (click)="showDetail(item)">Chi tiết</div>
@@ -49,40 +48,40 @@
                         <td>{{item.fullName}}</td>
                         <td>{{item.phone}}</td>
                         <td>{{item.address + ' '+ item.city}}</td>
-                        <td><p-cellEditor>
-                                <ng-template pTemplate="input">
-                                    <p-dropdown [options]="statuses" appendTo="body" [(ngModel)]="item.status"
-                                        [style]="{'width':'100%'}"></p-dropdown>
+                        <td><p-cell-editor>
+                                <ng-template #input>
+                                    <p-select [options]="statuses" optionLabel="label" optionValue="value" appendTo="body" [(ngModel)]="item.status"
+                                        [style]="{'width':'100%'}"></p-select>
                                 </ng-template>
-                                <ng-template pTemplate="output">
+                                <ng-template #output>
                                     <ng-container
                                         *ngTemplateOutlet="status;context:{status: item.status}"></ng-container>
                                 </ng-template>
-                            </p-cellEditor>
+                            </p-cell-editor>
                         </td>
 
                         <!-- <td><ng-container *ngTemplateOutlet="status;context:{status: item.status}"></ng-container></td> -->
                         <td>
                             <div class="flex align-items-center justify-content-center gap-2">
                                 <button *ngIf="!editing" pButton pRipple type="button" pInitEditableRow
-                                    icon="pi pi-pencil" (click)="onRowEditInit(item,ri)"
-                                    class="p-button-rounded p-button-text"></button>
-                                <button *ngIf="!editing" pButton pRipple type="button" icon="pi pi-trash"
+                                    aria-label="Chỉnh sửa" (click)="onRowEditInit(item,ri)"
+                                    class="p-button-rounded p-button-text"><span pButtonIcon class="pi pi-pencil" aria-hidden="true"></span></button>
+                                <button *ngIf="!editing" pButton pRipple type="button" aria-label="Xóa"
                                     (click)="handleDel(item.id)"
-                                    class="p-button-rounded p-button-text p-button-danger"></button>
+                                    class="p-button-rounded p-button-text p-button-danger"><span pButtonIcon class="pi pi-trash" aria-hidden="true"></span></button>
                                 <button *ngIf="editing" pButton pRipple type="button" pSaveEditableRow
-                                    icon="pi pi-check" (click)="onRowEditSave(item)"
-                                    class="p-button-rounded p-button-text p-button-success mr-2"></button>
+                                    aria-label="Lưu" (click)="onRowEditSave(item)"
+                                    class="p-button-rounded p-button-text p-button-success mr-2"><span pButtonIcon class="pi pi-check" aria-hidden="true"></span></button>
                                 <button *ngIf="editing" pButton pRipple type="button" pCancelEditableRow
-                                    icon="pi pi-times" (click)="onRowEditCancel(item, ri)"
-                                    class="p-button-rounded p-button-text p-button-danger"></button>
+                                    aria-label="Hủy" (click)="onRowEditCancel(item, ri)"
+                                    class="p-button-rounded p-button-text p-button-danger"><span pButtonIcon class="pi pi-times" aria-hidden="true"></span></button>
                             </div>
                         </td>
                     </tr>
                 </ng-template>
-                <ng-template pTemplate="paginatorleft">
+                <ng-template #paginatorleft>
                 </ng-template>
-                <ng-template pTemplate="paginatorright">
+                <ng-template #paginatorright>
 
                 </ng-template>
             </p-table>
@@ -91,23 +90,19 @@
 </section>
 <ng-template #status let-status="status">
     <p-tag value="Đơn hàng mới" [rounded]="true" severity="danger" *ngIf="+status === 0"></p-tag>
-    <p-tag value="Đang giao hàng" [rounded]="true" severity=" warning " *ngIf="+status === 1"></p-tag>
+    <p-tag value="Đang giao hàng" [rounded]="true" severity="warn" *ngIf="+status === 1"></p-tag>
     <p-tag value="Xác nhận" [rounded]="true" severity="info" *ngIf="+status === 2"></p-tag>
     <p-tag value="Hoàn tât" severity="success" [rounded]="true" *ngIf="+status === 3"></p-tag>
 </ng-template>
 
-<p-confirmDialog #cd [style]="{width: '50vw'}">
-    <ng-template pTemplate="header">
+<p-confirmdialog acceptLabel="Có" rejectLabel="Không" [style]="{width: '50vw'}">
+    <ng-template #header>
         <h3>Đơn hàng</h3>
     </ng-template>
-    <ng-template pTemplate="footer">
-        <button type="button" pButton icon="pi pi-check" label="Yes" (click)="cd.accept()"></button>
-        <button type="button" pButton icon="pi pi-times" label="No" (click)="cd.reject()"></button>
-    </ng-template>
-</p-confirmDialog>
+</p-confirmdialog>
 
-<p-sidebar [(visible)]="sidebar" (onHide)="onHide()" position="right" [style]="{width: '50vw'}" [blockScroll]="true">
-    <ng-template pTemplate="header">
+<p-drawer [(visible)]="sidebar" (onHide)="onHide()" position="right" [style]="{width: '50vw'}" [blockScroll]="true">
+    <ng-template #header>
         <h3>Đơn hàng và thông tin người dùng</h3>
     </ng-template>
     <table class="table" style="height: 100px;">
@@ -142,10 +137,10 @@
             <div class="col-6">Thành tiền : {{ ordersDetail?.total |vnd}}</div>
         </div>
     </div>
-</p-sidebar>
-<p-sidebar [(visible)]="sidebarEdit" (onHide)="onHide()" position="right" [style]="{width: '50vw'}"
+</p-drawer>
+<p-drawer [(visible)]="sidebarEdit" (onHide)="onHide()" position="right" [style]="{width: '50vw'}"
     [blockScroll]="true">
-    <ng-template pTemplate="header">
+    <ng-template #header>
         <h3>Chỉnh sửa đơn hàng</h3>
     </ng-template>
 
@@ -160,4 +155,4 @@
             <div class="col-6">Thành tiền : {{ ordersDetail?.total |vnd}}</div>
         </div>
     </div>
-</p-sidebar>
+</p-drawer>

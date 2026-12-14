@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Subscription } from 'rxjs';
 import { BlogService } from 'src/app/core/services/blog.service';
@@ -6,6 +6,8 @@ import { Blog } from 'src/app/interface/blog';
 import { CommentI } from 'src/app/interface/comment';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-admin-comments',
   templateUrl: './admin-comments.component.html',
   styleUrls: ['./admin-comments.component.scss']

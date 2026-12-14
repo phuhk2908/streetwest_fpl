@@ -83,6 +83,7 @@ const routes: Routes = [
     path: 'account',
     component: AccountComponent,
     data: { breadcrumb: 'Tài khoản' },
+    canActivate: [AuthGuard],
     children: [
       { path: '', component: AccountProfileComponent },
       { path: 'profile', component: AccountProfileComponent },
@@ -111,18 +112,22 @@ const routes: Routes = [
   {
     path: 'admin/product',
     component: AdminproductComponent,
+    canActivate: [AuthAdminGuard],
   },
   {
     path: 'admin/blog',
     component: AdminBlogComponent,
+    canActivate: [AuthAdminGuard],
   },
   {
     path: 'admin/order',
     component: AdminorderComponent,
+    canActivate: [AuthAdminGuard],
   },
   {
     path: 'admin/account',
     component: AdminaccountComponent,
+    canActivate: [AuthAdminGuard],
   },
   { path: 'admin/login', component: AdminloginComponent },
   {
@@ -132,6 +137,7 @@ const routes: Routes = [
   {
     path: 'admin/comments',
     component: AdminCommentsComponent,
+    canActivate: [AuthAdminGuard],
   },
   {
     path: 'admin',

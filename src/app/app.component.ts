@@ -1,6 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 
-import { Analytics, logEvent } from '@angular/fire/analytics';
+import { Analytics } from '@angular/fire/analytics';
 import { Router, NavigationEnd } from '@angular/router';
 declare global {
   interface Window {
@@ -9,6 +9,8 @@ declare global {
 }
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
@@ -16,8 +18,8 @@ declare global {
 export class AppComponent implements OnInit {
   title = 'StreetWest';
   showHeader: boolean = true;
-  constructor(private analytics: Analytics, private router: Router) {
-    logEvent(this.analytics, 'custom_event');
+  constructor(private router: Router) {
+    inject(Analytics);
     window.scrollTo(0, 0);
   }
   ngOnInit() {

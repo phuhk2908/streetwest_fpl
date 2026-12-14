@@ -8,12 +8,10 @@
         <div>
             <p-table #tablePd dataKey="id" [value]="blog" [paginator]="true" [rows]="5" [showCurrentPageReport]="true"
                 [tableStyle]="{ 'min-width': '50rem' }" [globalFilterFields]="['title', 'date']">
-                <ng-template pTemplate="caption">
+                <ng-template #caption>
                     <div class="row my-2 justify-content-between">
                         <div class="col-lg-2">
-                            <div pButton class="btn btn-outline-secondary" (click)="sidebarVisibleAdd = true">
-                                Thêm mới
-                            </div>
+                            <button type="button" class="btn btn-outline-secondary" (click)="sidebarVisibleAdd = true">Thêm mới</button>
                         </div>
                         <div class="col-lg-8 d-flex justify-content-end">
                             <span class="p-input-icon-left ml-auto col-lg-10">
@@ -21,25 +19,24 @@
                                 <input pInputText type="text" class="w-100" (input)="
                     tablePd.filterGlobal($any($event.target).value, 'contains')" placeholder="Search keyword" />
                             </span>
-                            <div pButton class="p-button-outlined col-lg-2" icon="pi pi-filter-slash">
-                            </div>
+                            <p-button type="button" ariaLabel="Xóa bộ lọc" icon="pi pi-filter-slash" [outlined]="true" (onClick)="tablePd.clear()"></p-button>
                         </div>
                     </div>
                 </ng-template>
-                <ng-template pTemplate="header">
+                <ng-template #header>
                     <tr>
                         <th style="width: 10%" scope="col">Ảnh</th>
                         <th style="width: 20%" scope="col" pSortableColumn="title">
-                            Tên bài viết <p-sortIcon field="title"></p-sortIcon>
+                            Tên bài viết <p-sort-icon field="title"></p-sort-icon>
                         </th>
                         <th scope="col" pSortableColumn="date">
-                            Ngày đăng <p-sortIcon field="date"></p-sortIcon>
+                            Ngày đăng <p-sort-icon field="date"></p-sort-icon>
                         </th>
                         <th>Hiện</th>
                         <th scope="col">Thao tác</th>
                     </tr>
                 </ng-template>
-                <ng-template pTemplate="body" let-item>
+                <ng-template #body let-item>
                     <tr>
                         <td><img [src]="item.thumbnail" width="50"></td>
                         <td>{{ item.title.slice(0,20)}}...</td>
@@ -58,35 +55,35 @@
                         </td>
                     </tr>
                 </ng-template>
-                <ng-template pTemplate="paginatorleft">
+                <ng-template #paginatorleft>
                     <p-button (click)="sidebarVisibleAdd = true" icon="pi pi-plus"
-                        styleClass="p-button-text"></p-button>
+                        [text]="true"></p-button>
                 </ng-template>
-                <ng-template pTemplate="paginatorright"> </ng-template>
+                <ng-template #paginatorright> </ng-template>
             </p-table>
         </div>
     </div>
 </section>
-<p-sidebar [(visible)]="sidebarVisibleAdd" [fullScreen]="true">
-    <p-progressBar *ngIf="isLoading" mode="indeterminate"
-        [style]="{'height': '6px','margin-bottom': '10px'}"></p-progressBar>
-    <ng-template pTemplate="header">
+<p-drawer [(visible)]="sidebarVisibleAdd" position="full">
+    <p-progressbar *ngIf="isLoading" mode="indeterminate"
+        [style]="{'height': '6px','margin-bottom': '10px'}"></p-progressbar>
+    <ng-template #header>
         <h1>Streetwest</h1>
     </ng-template>
-    <ng-template pTemplate="content">
-        <form class="container" [formGroup]="formAddBlog" (ngSubmit)="submitAddBlog(file)">
+    <ng-template #content>
+        <form class="container" [formGroup]="formAddBlog" (ngSubmit)="submitAddBlog(file.files)">
             <div class="d-flex justify-content-between">
                 <div class="h3">Tạo blog</div>
-                <button class="btnAddBlog" type="submit" [disabled]="formAddBlog.invalid">Đăng</button>
+                <button class="btnAddBlog" type="submit" [disabled]="isLoading || formAddBlog.invalid">Đăng</button>
             </div>
             <div class="h-100">
                 <div class="row">
                     <div class="col-12 my-3">Tiêu đề<input class="w-100" placeholder="Nhập tiêu đề" type="text"
                             pInputText formControlName="title" /></div>
-                    <div class="col-auto">Ảnh đại diện <p-fileUpload mode="basic" chooseLabel="Choose"
-                            name="uploadedFiles[]" url="https://www.primefaces.org/cdn/api/upload.php" accept="image/*"
-                            [maxFileSize]="1000000" #file></p-fileUpload></div>
-                    <div class="col-3"> Ngày đăng<p-calendar formControlName="date" [showIcon]="true"></p-calendar>
+                    <div class="col-auto">Ảnh đại diện <p-fileupload mode="basic" chooseLabel="Choose"
+                            [customUpload]="true" accept="image/*"
+                            [maxFileSize]="1000000" #file></p-fileupload></div>
+                    <div class="col-3"> Ngày đăng<p-datepicker formControlName="date" [showIcon]="true"></p-datepicker>
                     </div>
                 </div>
                 <div class=" mt-3">
@@ -96,7 +93,7 @@
             </div>
         </form>
     </ng-template>
-</p-sidebar>
+</p-drawer>
 
 
 
@@ -107,48 +104,44 @@
 </ng-template>
 
 <div class="card flex justify-content-center">
-    <p-confirmDialog #cd [style]="{width: '50vw'}">
-        <ng-template pTemplate="header">
+    <p-confirmdialog acceptLabel="Có" rejectLabel="Không" [style]="{width: '50vw'}">
+        <ng-template #header>
             <h3>Xóa Blog</h3>
         </ng-template>
-        <ng-template pTemplate="footer">
-            <button type="button" pButton icon="pi pi-check" label="Yes" (click)="cd.accept()"></button>
-            <button type="button" pButton icon="pi pi-times" label="No" (click)="cd.reject()"></button>
-        </ng-template>
-    </p-confirmDialog>
+    </p-confirmdialog>
 </div>
 
-<p-sidebar [(visible)]="sidebarVisibleEdit" [fullScreen]="true">
-    <p-progressBar *ngIf="isLoading" mode="indeterminate"
-        [style]="{'height': '6px','margin-bottom': '10px'}"></p-progressBar>
-    <ng-template pTemplate="header">
+<p-drawer [(visible)]="sidebarVisibleEdit" position="full">
+    <p-progressbar *ngIf="isLoading" mode="indeterminate"
+        [style]="{'height': '6px','margin-bottom': '10px'}"></p-progressbar>
+    <ng-template #header>
         <h1>Streetwest</h1>
     </ng-template>
-    <ng-template pTemplate="content">
-        <form class="container" [formGroup]="formEditBlog" (ngSubmit)="submitEditBlog(file)">
+    <ng-template #content>
+        <form class="container" [formGroup]="formEditBlog" (ngSubmit)="submitEditBlog(file.files)">
             <div class="d-flex justify-content-between">
                 <div class="h3">Sửa Blog</div>
-                <button class="btnAddBlog" type="submit" [disabled]="formEditBlog.invalid">Đăng</button>
+                <button class="btnAddBlog" type="submit" [disabled]="isLoading || formEditBlog.invalid">Đăng</button>
             </div>
             <div class="h-100">
                 <div class="row justify-content-start ">
                     <div class="col-12 my-3">Tiêu đề<input class="w-100" placeholder="Nhập tiêu đề" type="text"
                             pInputText formControlName="title" /></div>
                     <div class="col-auto d-flex justify-content-between ">
-                        <div class="col-auto">Ảnh đại diện <p-fileUpload mode="basic" chooseLabel="Choose"
-                                name="uploadedFiles[]" url="https://www.primefaces.org/cdn/api/upload.php"
-                                accept="image/*" [maxFileSize]="1000000" #file> </p-fileUpload>
+                        <div class="col-auto">Ảnh đại diện <p-fileupload mode="basic" chooseLabel="Choose"
+                                [customUpload]="true"
+                                accept="image/*" [maxFileSize]="1000000" #file> </p-fileupload>
                         </div>
                         <div class="col-auto d-flex justify-content-center ms-5">
                             <img [src]="this.formEditBlog.controls['thumbnail'].value" width="100">
                         </div>
                     </div>
 
-                    <div class="col-3 ms-5"> Ngày đăng<p-calendar formControlName="date" [showIcon]="true"
-                            placeholder="Ngày"></p-calendar>
+                    <div class="col-3 ms-5"> Ngày đăng<p-datepicker formControlName="date" [showIcon]="true"
+                            placeholder="Ngày"></p-datepicker>
                     </div>
                     <div class="col-3"> Ẩn hiện <br>
-                        <p-toggleButton formControlName="block" onLabel="Hiện" offLabel="Ẩn"></p-toggleButton>
+                        <p-togglebutton formControlName="block" onLabel="Hiện" offLabel="Ẩn"></p-togglebutton>
                     </div>
                 </div>
 
@@ -159,4 +152,4 @@
             </div>
         </form>
     </ng-template>
-</p-sidebar>
+</p-drawer>

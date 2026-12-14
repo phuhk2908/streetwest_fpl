@@ -183,7 +183,7 @@ export class ProductService {
     const data = [documentData, count.length];
     return from([data]) as Observable<any>;
   }
-  uploadImages(images: any): Promise<string[]> {
+  uploadImages(images: File[]): Promise<string[]> {
     const uploadPromises: Promise<string>[] = [];
     for (let i = 0; i < images.length; i++) {
       const image = images[i];

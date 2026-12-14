@@ -1,10 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { CartService } from 'src/app/core/services/cart.service';
 import { WishListService } from 'src/app/core/services/wishlist.service';
 import { Product } from 'src/app/interface/product';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-wishlist',
   templateUrl: './wishlist.component.html',
   styleUrls: ['./wishlist.component.scss'],

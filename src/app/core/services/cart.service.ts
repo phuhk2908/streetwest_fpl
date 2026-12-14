@@ -1,23 +1,23 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Product } from 'src/app/interface/product';
 import { BehaviorSubject } from 'rxjs';
 import {
   Firestore,
   collection,
-  addDoc,
   doc,
-  docData,
+  FieldPath,
+  increment,
+  writeBatch,
 } from '@angular/fire/firestore';
-import { Observable } from 'rxjs';
-import * as moment from 'moment';
+import moment from 'moment';
+import { AuthService } from './auth/auth.service';
 @Injectable({
   providedIn: 'root',
 })
 export class CartService {
   cartList: Product[] = [];
   productList = new BehaviorSubject<Product[]>([]);
-  constructor(private http: HttpClient, private firestore: Firestore) {}
+  constructor(private firestore: Firestore, private authService: AuthService) {}
   getCart() {
     return this.productList.asObservable();
   }
@@ -51,24 +51,40 @@ export class CartService {
     this.cartList = [];
     this.productList.next(this.cartList);
   }
-  async createOrder(data: any, idOrder: string) {
-    const user = JSON.parse(localStorage.getItem('user')!);
-    const orderCollection = collection(this.firestore, 'order');
-    const docRef = await addDoc(orderCollection, {
+  async createOrder(data: object, cart: Product[]) {
+    const user = await this.authService.getCurrentUser();
+    if (!user) {
+      throw new Error('Sign in before placing an order.');
+    }
+    if (!cart.length) {
+      throw new Error('The cart is empty.');
+    }
+
+    const order = doc(collection(this.firestore, 'order'));
+    const detail = doc(collection(this.firestore, 'orderDetail'));
+    const batch = writeBatch(this.firestore);
+    batch.set(detail, { cart });
+    batch.set(order, {
+      ...data,
       date: moment().unix(),
       status: 0,
-      idOrder: idOrder,
+      idOrder: detail.id,
       userID: user.uid,
-      ...data,
     });
-    return docRef.id;
-  }
 
-  async saveOrder(cart: Product[]) {
-    const orderCollection = collection(this.firestore, 'orderDetail');
-    const docRef = await addDoc(orderCollection, {
-      cart: cart,
-    });
-    return docRef.id;
+    for (const { id, quantity, sizeSelected } of cart) {
+      if (quantity == null || !Number.isSafeInteger(quantity) || quantity < 1 || !sizeSelected) {
+        throw new Error('A cart item has an invalid size or quantity.');
+      }
+      batch.update(
+        doc(this.firestore, 'products', id),
+        new FieldPath('size', sizeSelected, 'amount'),
+        increment(-quantity),
+        new FieldPath('size', sizeSelected, 'sold'),
+        increment(quantity)
+      );
+    }
+    await batch.commit();
+    return detail.id;
   }
 }

@@ -1,14 +1,16 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { AngularFireStorage } from '@angular/fire/compat/storage';
+import { ChangeDetectionStrategy, Component, OnInit, SecurityContext } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { ConfirmationService, MessageService, ConfirmEventType } from 'primeng/api';
-import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
-import * as moment from 'moment'
+import { take } from 'rxjs';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { DialogService } from 'primeng/dynamicdialog';
 import { ProductService } from 'src/app/core/services/product.services';
 import { Blog } from 'src/app/interface/blog';
 import { Timestamp } from '@angular/fire/firestore';
 import { BlogService } from 'src/app/core/services/blog.service';
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-admin-blog',
   templateUrl: './admin-blog.component.html',
   styleUrls: ['./admin-blog.component.scss'],
@@ -27,7 +29,7 @@ export class AdminBlogComponent implements OnInit {
   isShow: boolean = false;
   constructor(
     private _fb: FormBuilder,
-    private storage: AngularFireStorage,
+    private sanitizer: DomSanitizer,
     private confirmationService: ConfirmationService,
     public messageService: MessageService,
     private pd: ProductService,
@@ -56,31 +58,34 @@ export class AdminBlogComponent implements OnInit {
   get f() { return this.formAddBlog.controls; }
   get fedit() { return this.formEditBlog.controls; }
 
-  submitAddBlog(file: any) {
-    if (file._files.length > 0 && this.formAddBlog.valid) {
-      this.isLoading = true;
-      const { title, date, content } = this.formAddBlog.value;
-      this.pd.uploadImages(file._files).then((url) => {
-        const data: Blog = {
-          title: title,
-          date: date,
-          thumbnail: url[0],
-          content: content,
-          block: true
-        }
-        this.blogService.addBlog(data).then(() => {
-          this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Thêm blog thành công', });
-          this.sidebarVisibleAdd = false;
-          this.isLoading = false;
-          this.formAddBlog.reset();
-        });
-      }).catch((error) => {
-        console.error(error);
-        this.isLoading = false;
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Xảy ra lỗi', });
-      });
-    } else {
+  async submitAddBlog(files: File[]) {
+    if (this.isLoading || this.formAddBlog.invalid) {
+      return;
+    }
+    if (files.length === 0) {
       this.messageService.add({ severity: 'warn', summary: 'Warn', detail: 'Bạn chưa chọn ảnh !' });
+      return;
+    }
+
+    this.isLoading = true;
+    try {
+      const { title, date, content } = this.formAddBlog.value;
+      const [thumbnail] = await this.pd.uploadImages(files);
+      await this.blogService.addBlog({
+        title,
+        date,
+        thumbnail,
+        content: this.sanitizeContent(content),
+        block: true,
+      });
+      this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Thêm blog thành công' });
+      this.sidebarVisibleAdd = false;
+      this.formAddBlog.reset();
+      await this.fetchData();
+    } catch {
+      this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Xảy ra lỗi' });
+    } finally {
+      this.isLoading = false;
     }
   }
 
@@ -93,74 +98,51 @@ export class AdminBlogComponent implements OnInit {
           this.messageService.add({ severity: 'success', summary: 'Confirmed', detail: 'You have accepted' });
           this.fetchData();
         })
-      },
-      reject: (type: ConfirmEventType) => {
-        return false
       }
     });
   }
   modalEdit(id: string) {
     this.sidebarVisibleEdit = true;
-    this.blogService.getId(id).subscribe(res => {
+    this.blogService.getId(id).pipe(take(1)).subscribe(res => {
       this.formEditBlog.patchValue({
         id: id,
         title: res.title,
-        date: res.date,
-        content: res.content,
+        date: res.date instanceof Timestamp ? res.date.toDate() : res.date,
+        content: this.sanitizeContent(res.content),
         block: res.block,
         thumbnail: res.thumbnail
       });
     });
   }
-  submitEditBlog(file: any) {
-    if (this.formEditBlog.valid) {
-      if (file._files.lenght > 0) {
-        console.log('có hình');
-        this.pd.uploadImages(file._files).then((url) => {
-          this.isLoading = true;
-          const { title, date, content, block, id } = this.formEditBlog.value;
-          const data: Blog = {
-            title: title,
-            date: date,
-            thumbnail: url[0],
-            content: content,
-            block: block,
-            id: id
-          }
-          this.blogService.updateBlog(data).then(() => {
-            this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Sửa blog thành công', });
-            this.sidebarVisibleEdit = false;
-            this.isLoading = false;
-            this.formAddBlog.reset();
-            this.fetchData()
-          });
-        }).catch((error) => {
-          console.error(error);
-          this.isLoading = false;
-          this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Xảy ra lỗi', });
-        });
-      } else {
-        console.log('không hình');
-        this.isLoading = true;
-        const { title, date, content, block, thumbnail, id } = this.formEditBlog.value;
+  async submitEditBlog(files: File[]) {
+    if (this.isLoading || this.formEditBlog.invalid) {
+      return;
+    }
 
-        const data: Blog = {
-          title: title,
-          date: date,
-          content: content,
-          block: block,
-          thumbnail: thumbnail,
-          id: id
-        }
-        this.blogService.updateBlog(data).then(() => {
-          this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Sửa blog thành công', });
-          this.sidebarVisibleEdit = false;
-          this.isLoading = false;
-          this.formAddBlog.reset();
-          this.fetchData()
-        });
-      }
+    this.isLoading = true;
+    try {
+      const { title, date, content, block, thumbnail, id } = this.formEditBlog.value;
+      const [newThumbnail = thumbnail] = await this.pd.uploadImages(files);
+      await this.blogService.updateBlog({
+        title,
+        date,
+        content: this.sanitizeContent(content),
+        block,
+        thumbnail: newThumbnail,
+        id,
+      });
+      this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Sửa blog thành công' });
+      this.sidebarVisibleEdit = false;
+      this.formEditBlog.reset();
+      await this.fetchData();
+    } catch {
+      this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Xảy ra lỗi' });
+    } finally {
+      this.isLoading = false;
     }
   }
-}
 
+  private sanitizeContent(content: string): string {
+    return this.sanitizer.sanitize(SecurityContext.HTML, content) ?? '';
+  }
+}

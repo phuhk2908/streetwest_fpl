@@ -1,8 +1,10 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { OwlOptions } from 'ngx-owl-carousel-o';
 import { Product } from 'src/app/interface/product';
 import { Router } from '@angular/router';
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-home-new-arrivals',
   templateUrl: './home-new-arrivals.component.html',
   styleUrls: ['./home-new-arrivals.component.scss'],

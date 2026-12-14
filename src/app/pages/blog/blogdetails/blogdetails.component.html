@@ -129,10 +129,10 @@
             <p-paginator (onPageChange)="onPageChange($event)" [first]="page" [rows]="rows"
               [totalRecords]="totalRecords"></p-paginator>
           </div>
-          <div *ngIf="isLogin == false">
+          <div *ngIf="!authService.isLoggedIn">
             <a href="#" routerLink="/sign-in" class="login text-decoration-none">Đăng nhập để bình luận</a>
           </div>
-          <div class="comment-respond" *ngIf="isLogin">
+          <div class="comment-respond" *ngIf="authService.isLoggedIn">
             <h3 class="comment-reply-title">
               <p>Để lại một câu trả lời</p>
             </h3>
